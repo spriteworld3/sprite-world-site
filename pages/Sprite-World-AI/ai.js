@@ -728,10 +728,11 @@
       const prev = aiSettings.model || modelSelect.value;
       modelSelect.innerHTML = '';
       modelSelect.add(new Option('Auto', AUTO_ID));
-      ['🧠 Розумні та код', '💬 Звичайні', '👁 Бачать фото', '⚡ Швидкі та слабші'].forEach(g => {
-        const group = document.createElement('optgroup'); group.label = g;
-        models.filter(m => m.group === g).forEach(m => group.appendChild(new Option(m.label + (m.tag ? ' — ' + m.tag : '') + (m.until ? ' (ліміт до ' + when(m.until) + ')' : ''), m.id)));
-        if (group.children.length) modelSelect.appendChild(group);
+      const seen = new Set(); // однакові назви показуємо один раз
+      models.forEach(m => {
+        if (seen.has(m.label)) return;
+        seen.add(m.label);
+        modelSelect.add(new Option(m.label, m.id));
       });
       modelSelect.value = prev;
       if (!modelSelect.value) modelSelect.value = AUTO_ID;

@@ -1075,3 +1075,9 @@ body { flex-direction: column; }
 @media (max-width: 720px) { #swInner { margin: 6px; border-radius: 12px; } }
 .opts-row #model { max-width: 100%; min-height: 32px; max-width: 240px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; flex: none; }
 #sidebar { top: 44px !important; }
+
+/* вибір моделі у верхньому меню */
+header .brand { display: none; }
+header .header-controls { flex: 1; min-width: 0; justify-content: flex-end; }
+header #model { flex: 1 1 0; width: 0; min-width: 0; max-width: 240px; margin-right: auto; text-overflow: ellipsis; }
+@media (min-width: 721px) { header .brand { display: inline; } }

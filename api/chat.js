@@ -21,7 +21,7 @@ let cache = { at: 0, list: [] };
 async function allModels() {
   if (Date.now() - cache.at < 6e5 && cache.list.length) return cache.list;
   const list = [];
-  const add = (p, id, vision) => list.push({ id: p + "|" + id, p, model: id, vision: !!vision, rank: rank(id), label: label(id) + " · " + { groq: "Groq", or: "OpenRouter", cf: "Cloudflare" }[p] });
+  const add = (p, id, vision) => list.push({ id: p + "|" + id, p, model: id, vision: !!vision, rank: rank(id), label: label(id) });
   const get = (url, key) => fetch(url, { headers: { Authorization: "Bearer " + key }, signal: AbortSignal.timeout(8000) }).then((r) => r.json());
   await Promise.all([
     env.GROQ_API_KEY && get("https://api.groq.com/openai/v1/models", env.GROQ_API_KEY)
