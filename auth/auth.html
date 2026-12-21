@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In & Register — SpriteWorld</title>
+  <link rel="stylesheet" href="auth.css" />
+  <style>
+    .google-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+
+    .google-modal-backdrop.open {
+      display: flex;
+    }
+
+    .google-modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: #151821;
+      border: 1px solid #2a3246;
+      border-radius: 12px;
+      padding: 20px;
+      color: #ffffff;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    .google-modal-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .google-modal-sub {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 14px;
+    }
+
+    .google-modal-label {
+      display: block;
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+      font-weight: bold;
+    }
+
+    .google-modal-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #35415e;
+      background: #0d1017;
+      color: #ffffff;
+      font-size: 14px;
+      margin-bottom: 12px;
+      box-sizing: border-box;
+    }
+
+    .google-modal-error {
+      display: none;
+      color: #f87171;
+      font-size: 12px;
+      font-weight: bold;
+      margin: -6px 0 12px;
+    }
+
+    .google-modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .google-modal-cancel {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid #35415e;
+      background: #1a2030;
+      color: #e2e8f0;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .auth-link-btn {
+      background: none;
+      border: none;
+      color: #7dd3fc;
+      cursor: pointer;
+      font-size: 12px;
+      padding: 0;
+      text-decoration: underline;
+    }
+    .auth-link-btn:disabled {
+      color: #64748b;
+      cursor: default;
+      text-decoration: none;
+    }
+    .code-input {
+      letter-spacing: 8px;
+      text-align: center;
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .google-modal-confirm {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: none;
+      background: #facc15;
+      color: #1c1406;
+      cursor: pointer;
+      font-weight: 800;
+    }
+  </style>
+</head>
+<body>
+  <div class="auth-wrapper">
+    <div class="auth-card">
+      <div class="auth-logo">SW</div>
+      <h1 id="authTitle" class="auth-title">Sign In</h1>
+      <p id="authSubtitle" class="auth-subtitle">Enter your nickname and password or continue with Google</p>
+
+      <div class="auth-tabs">
+        <button type="button" id="tabLogin" class="auth-tab active">Login</button>
+        <button type="button" id="tabRegister" class="auth-tab">Register</button>
+      </div>
+
+      <form id="authForm" class="auth-form" autocomplete="off">
+        <div class="field-group">
+          <label for="authNick" id="authNickLabel">Nickname (Login)</label>
+          <input
+            type="text"
+            id="authNick"
+            placeholder="Example: SpritePlayer"
+            pattern="[A-Za-z0-9_-]{3,20}"
+            title="English letters, numbers, _ or - (3-20 chars)"
+            minlength="3"
+            maxlength="20"
+            required
+          />
+          <small id="nickCheckHint" style="display:block; margin-top:4px; font-size:12px;"></small>
+        </div>
+
+        <div class="field-group">
+          <label for="authPassword">Password</label>
+          <input
+            type="password"
+            id="authPassword"
+            placeholder="At least 4 characters (English only)"
+            pattern="[A-Za-z0-9!@#$%^&*()_+\-=\[\]{};':&quot;\\|,.<>/?~`]{4,64}"
+            title="English characters only (at least 4 chars)"
+            minlength="4"
+            maxlength="64"
+            required
+          />
+        </div>
+
+        <div id="repeatPassGroup" class="field-group hidden">
+          <label for="authPasswordRepeat">Repeat Password</label>
+          <input
+            type="password"
+            id="authPasswordRepeat"
+            placeholder="Enter password again (English only)"
+            pattern="[A-Za-z0-9!@#$%^&*()_+\-=\[\]{};':&quot;\\|,.<>/?~`]{4,64}"
+            title="English characters only (at least 4 chars)"
+            minlength="4"
+            maxlength="64"
+          />
+        </div>
+
+        <div id="regEmailGroup" class="field-group hidden">
+          <label for="authEmail">Email (Gmail)</label>
+          <input
+            type="email"
+            id="authEmail"
+            placeholder="example@gmail.com"
+            autocomplete="email"
+            maxlength="64"
+          />
+        </div>
+
+        <div id="codeGroup" class="field-group hidden">
+          <label for="authCode">Confirmation code</label>
+          <input
+            type="text"
+            id="authCode"
+            class="code-input"
+            placeholder="000000"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+          />
+          <small id="codeHint" style="display:block; margin-top:6px; font-size:12px; color:#94a3b8;"></small>
+          <div style="display:flex; gap:14px; margin-top:6px;">
+            <button type="button" id="resendCodeBtn" class="auth-link-btn">Send code again</button>
+            <button type="button" id="editDataBtn" class="auth-link-btn">Change data</button>
+          </div>
+        </div>
+
+        <button type="submit" id="authSubmitBtn" class="btn-primary">Sign In</button>
+      </form>
+
+      <div class="auth-divider"><span>or</span></div>
+
+      <button type="button" id="googleAuthBtn" class="btn-google">
+        <span class="google-badge">G</span>
+        <span>Continue with Google</span>
+      </button>
+      <p style="margin:12px 0 0;text-align:center;font-size:12px;color:#9ca3af;">By continuing you agree to our <a href="../pages/terms.html" style="color:#7dd3fc;">Terms</a> and <a href="../pages/privacy.html" style="color:#7dd3fc;">Privacy Policy</a>.</p>
+
+      <div id="authMessage" class="auth-message"></div>
+    </div>
+  </div>
+
+  <div id="googleLocalModal" class="google-modal-backdrop">
+    <div class="google-modal-card">
+      <div class="google-modal-title">Sign in with Google</div>
+      <div class="google-modal-sub">Enter your @gmail.com email and nickname (English only)</div>
+
+      <label for="googleEmailInput" class="google-modal-label">Email</label>
+      <input
+        type="email"
+        id="googleEmailInput"
+        class="google-modal-input"
+        placeholder="example@gmail.com"
+        autocomplete="email"
+      />
+      <small id="googleEmailError" class="google-modal-error">Not found address</small>
+
+      <label for="googleNickInput" class="google-modal-label">Nickname</label>
+      <input
+        type="text"
+        id="googleNickInput"
+        class="google-modal-input"
+        placeholder="Example: PlayerOne"
+        maxlength="20"
+      />
+      <small id="googleNickError" class="google-modal-error"></small>
+
+      <div class="google-modal-actions">
+        <button type="button" id="googleCancelBtn" class="google-modal-cancel">Cancel</button>
+        <button type="button" id="googleConfirmBtn" class="google-modal-confirm">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../db/sw-db.js"></script>
+  <script>
+    (function () {
+      const GOOGLE_CLIENT_ID = '1031793869821-b2rga8mkqosu0ehsuej50mhcp7b2u4i6.apps.googleusercontent.com';
+
+      const tabLogin = document.getElementById('tabLogin');
+      const tabRegister = document.getElementById('tabRegister');
+      const authTitle = document.getElementById('authTitle');
+      const authSubtitle = document.getElementById('authSubtitle');
+      const authForm = document.getElementById('authForm');
+      const nickInput = document.getElementById('authNick');
+      const passInput = document.getElementById('authPassword');
+      const repeatGroup = document.getElementById('repeatPassGroup');
+      const repeatInput = document.getElementById('authPasswordRepeat');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      const nickHint = document.getElementById('nickCheckHint');
+      const msgBox = document.getElementById('authMessage');
+      const googleBtn = document.getElementById('googleAuthBtn');
+      const emailGroup = document.getElementById('regEmailGroup');
+      const emailInput = document.getElementById('authEmail');
+      const codeGroup = document.getElementById('codeGroup');
+      const codeInput = document.getElementById('authCode');
+      const codeHint = document.getElementById('codeHint');
+      const resendBtn = document.getElementById('resendCodeBtn');
+      const editDataBtn = document.getElementById('editDataBtn');
+
+      const googleModal = document.getElementById('googleLocalModal');
+      const googleEmailInput = document.getElementById('googleEmailInput');
+      const googleEmailError = document.getElementById('googleEmailError');
+      const googleNickInput = document.getElementById('googleNickInput');
+      const googleNickError = document.getElementById('googleNickError');
+      const googleCancelBtn = document.getElementById('googleCancelBtn');
+      const googleConfirmBtn = document.getElementById('googleConfirmBtn');
+
+      const EN_NICK_RE = /^[A-Za-z0-9_-]{3,20}$/;
+      const EN_PASS_RE = /^[A-Za-z0-9!@#$%^&*()_+\-=\[\]{};':"|,.<>/?~`]{4,64}$/;
+      const GMAIL_RE = /^[A-Za-z0-9._%+-]+@gmail\.com$/;
+
+      let mode = 'login';
+
+      function setMessage(text, type) {
+        if (!msgBox) return;
+        msgBox.textContent = text || '';
+        msgBox.className = 'auth-message' + (type ? ' ' + type : '');
+      }
+
+      function setGoogleEmailError(text) {
+        if (!googleEmailError) return;
+        googleEmailError.textContent = text || '';
+        googleEmailError.style.display = text ? 'block' : 'none';
+      }
+
+      function setGoogleNickError(text) {
+        if (!googleNickError) return;
+        googleNickError.textContent = text || '';
+        googleNickError.style.display = text ? 'block' : 'none';
+      }
+
+      function decodeJwtPayload(token) {
+        try {
+          const parts = token.split('.');
+          if (parts.length < 2) return null;
+          const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+          const json = decodeURIComponent(
+            atob(base64)
+              .split('')
+              .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+              .join('')
+          );
+          return JSON.parse(json);
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function buildGoogleNick(payload, email) {
+        const rawCandidate = String(payload.given_name || payload.name || email.split('@')[0] || 'Player');
+        let cleaned = rawCandidate.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20);
+        if (cleaned.length < 3) {
+          cleaned = (email.split('@')[0].replace(/[^A-Za-z0-9_-]/g, '') + 'Player').slice(0, 12);
+        }
+        return cleaned;
+      }
+
+      function findUserByEmail(email) {
+        try {
+          const raw = localStorage.getItem('sw_db_users_v1');
+          const list = raw ? JSON.parse(raw) : [];
+          if (!Array.isArray(list)) return null;
+          return list.find((u) => String(u.email || '').trim().toLowerCase() === email) || null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function completeGoogleSignIn(email, rawNick, verifiedAdmin) {
+        const cleanEmail = String(email || '').trim().toLowerCase();
+        const cleanNick = String(rawNick || '').trim();
+
+        setGoogleEmailError('');
+        setGoogleNickError('');
+
+        if (!GMAIL_RE.test(cleanEmail)) {
+          setGoogleEmailError('Not found address');
+          setMessage('Not found address', 'error');
+          if (googleModal && googleEmailInput) {
+            googleModal.classList.add('open');
+            setTimeout(() => googleEmailInput.focus(), 50);
+          }
+          return;
+        }
+
+        if (!EN_NICK_RE.test(cleanNick)) {
+          setGoogleNickError('Invalid email or nickname.');
+          if (googleModal && googleNickInput) {
+            googleModal.classList.add('open');
+            setTimeout(() => googleNickInput.focus(), 50);
+          }
+          return;
+        }
+
+        if (!window.SW_DB) {
+          setMessage('Database module (sw-db.js) not loaded.', 'error');
+          return;
+        }
+
+        window.SW_DB.resetAdminOnce(cleanEmail);
+        const googlePass = 'google_oauth_' + cleanEmail;
+        const existingUser = findUserByEmail(cleanEmail);
+
+        if (existingUser) {
+          let loginTry = window.SW_DB.loginUser({
+            login: existingUser.email || existingUser.name,
+            password: googlePass
+          });
+
+          if ((!loginTry || !loginTry.ok) && verifiedAdmin) {
+            // Админ уже подтверждён Google на сервере — пускаем без ошибок
+            loginTry = window.SW_DB.loginAdminVerified(existingUser.email);
+          }
+          if (!loginTry || !loginTry.ok) {
+            setGoogleNickError('Invalid email or nickname.');
+            if (googleModal) googleModal.classList.add('open');
+            return;
+          }
+
+          if (googleModal) googleModal.classList.remove('open');
+          setMessage('Signed in as ' + loginTry.user.name + ' (' + loginTry.user.email + ')!', 'success');
+          setTimeout(function () {
+            window.location.href = '../index.html';
+          }, 350);
+          return;
+        }
+
+        let finalNick = cleanNick;
+        if (window.SW_DB.isNickTaken(finalNick)) {
+          const suffix = String(Math.floor(100 + Math.random() * 900));
+          finalNick = (finalNick.slice(0, 20 - suffix.length) + suffix);
+        }
+
+        const regTry = window.SW_DB.registerUser({
+          name: finalNick,
+          email: cleanEmail,
+          password: googlePass
+        });
+
+        if (!regTry.ok) {
+          setGoogleNickError(regTry.error);
+          if (googleModal) googleModal.classList.add('open');
+          return;
+        }
+
+        if (googleModal) googleModal.classList.remove('open');
+        setMessage('Signed in as ' + regTry.user.name + ' (' + regTry.user.email + ')!', 'success');
+        setTimeout(function () {
+          window.location.href = '../index.html';
+        }, 350);
+      }
+
+      // ---------- Реєстрація з підтвердженням пошти ----------
+      let regStep = 1;          // 1 = дані, 2 = введення коду
+      let codeToken = '';
+      let pendingEmail = '';
+      let pendingName = '';
+      let pendingUser = null;   // для логина: найденный аккаунт
+      let resendTimer = null;
+      let busy = false;
+
+      function postJson(url, body) {
+        return fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body)
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (data) {
+            return { ok: r.ok && data.ok, data: data };
+          });
+        });
+      }
+
+      function setBusy(v) {
+        busy = v;
+        submitBtn.disabled = v;
+      }
+
+      function lockRegisterFields(locked) {
+        nickInput.readOnly = locked;
+        passInput.readOnly = locked;
+        repeatInput.readOnly = locked;
+        emailInput.readOnly = locked;
+      }
+
+      function startResendCooldown(seconds) {
+        clearInterval(resendTimer);
+        let left = seconds;
+        resendBtn.disabled = true;
+        resendBtn.textContent = 'Send code again (' + left + 's)';
+        resendTimer = setInterval(function () {
+          left -= 1;
+          if (left <= 0) {
+            clearInterval(resendTimer);
+            resendBtn.disabled = false;
+            resendBtn.textContent = 'Send code again';
+          } else {
+            resendBtn.textContent = 'Send code again (' + left + 's)';
+          }
+        }, 1000);
+      }
+
+      function setRegStep(step) {
+        regStep = step;
+        const showCode = step === 2;
+        codeGroup.classList.toggle('hidden', !showCode);
+        lockRegisterFields(showCode);
+        if (mode === 'register') {
+          submitBtn.textContent = showCode ? 'Confirm & Create Account' : 'Send Code';
+          authSubtitle.textContent = showCode
+            ? 'Enter the 6-digit code we sent to your email'
+            : 'Create a nickname, password and confirm your email';
+        } else {
+          submitBtn.textContent = showCode ? 'Confirm & Sign In' : 'Sign In';
+          authSubtitle.textContent = showCode
+            ? 'Enter the 6-digit code we sent to your email'
+            : 'Enter your nickname or email and password, or continue with Google';
+        }
+        if (showCode) {
+          codeInput.value = '';
+          setTimeout(function () { codeInput.focus(); }, 50);
+        } else {
+          clearInterval(resendTimer);
+          codeToken = '';
+          pendingUser = null;
+        }
+      }
+
+      function maskEmail(email) {
+        const parts = String(email).split('@');
+        const local = parts[0] || '';
+        return local.slice(0, 2) + '***@' + (parts[1] || '');
+      }
+
+      function sendCode() {
+        setBusy(true);
+        setMessage('Sending code...', '');
+        return postJson('/api/send-code', {
+          name: pendingName,
+          email: pendingEmail
+        }).then(function (res) {
+          setBusy(false);
+          if (!res.ok) {
+            setMessage((res.data && res.data.error) || 'Could not send the code. Try again later.', 'error');
+            return false;
+          }
+          codeToken = res.data.token;
+          codeHint.textContent = 'Code sent to ' + (mode === 'login' ? maskEmail(pendingEmail) : pendingEmail) + '. It is valid for 10 minutes. Check Spam too.';
+          setMessage('Code sent! Check your email.', 'success');
+          startResendCooldown(60);
+          return true;
+        }).catch(function () {
+          setBusy(false);
+          setMessage('Could not reach the server. Check your connection.', 'error');
+          return false;
+        });
+      }
+
+      function handleRegisterStep1() {
+        const nick = nickInput.value.trim();
+        const password = passInput.value;
+        const email = emailInput.value.trim().toLowerCase();
+
+        if (!EN_NICK_RE.test(nick)) {
+          setMessage('Nickname must use English letters, numbers, _ or - (3-20 chars).', 'error');
+          return;
+        }
+        if (window.SW_DB.isNickTaken(nick)) {
+          setMessage('This nickname is already taken.', 'error');
+          updateNickHint();
+          return;
+        }
+        if (!EN_PASS_RE.test(password)) {
+          setMessage('Password must use English characters only (at least 4 chars).', 'error');
+          return;
+        }
+        if (password !== repeatInput.value) {
+          setMessage('Passwords do not match.', 'error');
+          return;
+        }
+        if (!GMAIL_RE.test(email)) {
+          setMessage('Enter a valid @gmail.com address.', 'error');
+          return;
+        }
+        if (findUserByEmail(email)) {
+          setMessage('An account with this email already exists.', 'error');
+          return;
+        }
+
+        pendingEmail = email;
+        pendingName = nick;
+        sendCode().then(function (ok) {
+          if (ok) setRegStep(2);
+        });
+      }
+
+      function handleLoginStep1() {
+        const login = nickInput.value.trim();
+        const password = passInput.value;
+        if (!login) {
+          setMessage('Enter your nickname or email.', 'error');
+          return;
+        }
+        if (!EN_PASS_RE.test(password)) {
+          setMessage('Password must use English characters only (at least 4 chars).', 'error');
+          return;
+        }
+        // Почта владельца: если аккаунта нет (после очистки данных) — без ошибок идём на код,
+        // аккаунт создастся после подтверждения кода
+        const lowerLogin = login.toLowerCase();
+        window.SW_DB.resetAdminOnce(lowerLogin);
+        if (window.SW_DB.isAdminEmail(lowerLogin) && !window.SW_DB.hasAccountWithEmail(lowerLogin)) {
+          pendingUser = { name: 'Owner', email: lowerLogin, provision: true };
+          pendingEmail = lowerLogin;
+          pendingName = 'Owner';
+          sendCode().then(function (ok) {
+            if (ok) setRegStep(2);
+          });
+          return;
+        }
+        const chk = window.SW_DB.checkCredentials({ login: login, password: password });
+        if (!chk.ok) {
+          setMessage(chk.error, 'error');
+          return;
+        }
+        const user = chk.user;
+        const email = String(user.email || '').trim().toLowerCase();
+
+        // Старые аккаунты без реальной почты (@spriteworld.local) — код отправить некуда, входим сразу
+        if (!GMAIL_RE.test(email)) {
+          const res = window.SW_DB.loginUser({ login: user.name, password: password });
+          if (!res.ok) { setMessage(res.error, 'error'); return; }
+          setMessage('Signed in as ' + res.user.name + '!', 'success');
+          setTimeout(function () { window.location.href = '../index.html'; }, 350);
+          return;
+        }
+
+        pendingUser = user;
+        pendingEmail = email;
+        pendingName = user.name;
+        sendCode().then(function (ok) {
+          if (ok) setRegStep(2);
+        });
+      }
+
+      function handleRegisterStep2() {
+        const code = codeInput.value.trim();
+        if (!/^\d{6}$/.test(code)) {
+          setMessage('Enter the 6-digit code.', 'error');
+          return;
+        }
+        setBusy(true);
+        postJson('/api/verify-code', {
+          email: pendingEmail,
+          code: code,
+          token: codeToken
+        }).then(function (res) {
+          setBusy(false);
+          if (!res.ok) {
+            setMessage((res.data && res.data.error) || 'Wrong code.', 'error');
+            return;
+          }
+          if (res.data && res.data.adminToken) window.SW_DB.setAdminToken(res.data.adminToken);
+          if (mode === 'login') {
+            const res2 = pendingUser && pendingUser.provision
+              ? window.SW_DB.provisionOwner(passInput.value, pendingEmail)
+              : window.SW_DB.loginUser({ login: pendingUser.name, password: passInput.value });
+            if (!res2.ok) {
+              setMessage(res2.error, 'error');
+              return;
+            }
+            setMessage('Signed in as ' + res2.user.name + '!', 'success');
+            setTimeout(function () { window.location.href = '../index.html'; }, 350);
+            return;
+          }
+          const reg = window.SW_DB.registerUser({
+            name: nickInput.value.trim(),
+            email: pendingEmail,
+            password: passInput.value
+          });
+          if (!reg.ok) {
+            setMessage(reg.error, 'error');
+            return;
+          }
+          setMessage('Registered as ' + reg.user.name + '!', 'success');
+          setTimeout(function () {
+            window.location.href = '../index.html';
+          }, 350);
+        }).catch(function () {
+          setBusy(false);
+          setMessage('Could not reach the server. Check your connection.', 'error');
+        });
+      }
+
+      function updateNickHint() {
+        if (!nickHint) return;
+        const val = nickInput.value.trim();
+        if (mode !== 'register' || !val) {
+          nickHint.textContent = '';
+          nickHint.style.color = '';
+          return;
+        }
+        if (!EN_NICK_RE.test(val)) {
+          nickHint.textContent = 'Use English letters, numbers, _ or - (3-20 chars)';
+          nickHint.style.color = '#f87171';
+          return;
+        }
+        if (window.SW_DB && window.SW_DB.isNickTaken(val)) {
+          nickHint.textContent = 'Nickname is already taken';
+          nickHint.style.color = '#f87171';
+        } else {
+          nickHint.textContent = 'Nickname is free';
+          nickHint.style.color = '#4ade80';
+        }
+      }
+
+      // В логине в первое поле можно вводить ник ИЛИ email; в регистрации — только ник
+      function applyNickFieldMode() {
+        const nickLabel = document.getElementById('authNickLabel');
+        if (mode === 'login') {
+          if (nickLabel) nickLabel.textContent = 'Nickname or Email';
+          nickInput.removeAttribute('pattern');
+          nickInput.removeAttribute('minlength');
+          nickInput.maxLength = 64;
+          nickInput.placeholder = 'Nickname or email';
+        } else {
+          if (nickLabel) nickLabel.textContent = 'Nickname (Login)';
+          nickInput.setAttribute('pattern', '[A-Za-z0-9_-]{3,20}');
+          nickInput.setAttribute('minlength', '3');
+          nickInput.maxLength = 20;
+          nickInput.placeholder = 'Example: SpritePlayer';
+          nickInput.value = nickInput.value.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20);
+        }
+      }
+
+      function switchMode(nextMode) {
+        mode = nextMode;
+        setMessage('', '');
+        if (mode === 'login') {
+          tabLogin.classList.add('active');
+          tabRegister.classList.remove('active');
+          authTitle.textContent = 'Sign In';
+          authSubtitle.textContent = 'Enter your nickname and password or continue with Google';
+          repeatGroup.classList.add('hidden');
+          repeatInput.required = false;
+          emailGroup.classList.add('hidden');
+          emailInput.required = false;
+          applyNickFieldMode();
+          setRegStep(1);
+        } else {
+          tabRegister.classList.add('active');
+          tabLogin.classList.remove('active');
+          authTitle.textContent = 'Register';
+          repeatGroup.classList.remove('hidden');
+          repeatInput.required = true;
+          emailGroup.classList.remove('hidden');
+          emailInput.required = true;
+          applyNickFieldMode();
+          setRegStep(1);
+        }
+        updateNickHint();
+      }
+
+      tabLogin.addEventListener('click', function () {
+        switchMode('login');
+      });
+
+      tabRegister.addEventListener('click', function () {
+        switchMode('register');
+      });
+
+      nickInput.addEventListener('input', function () {
+        const cleaned = mode === 'login'
+          ? nickInput.value.replace(/[^A-Za-z0-9_.@+%-]/g, '')
+          : nickInput.value.replace(/[^A-Za-z0-9_-]/g, '');
+        if (nickInput.value !== cleaned) {
+          nickInput.value = cleaned;
+        }
+        updateNickHint();
+      });
+
+      passInput.addEventListener('input', function () {
+        const cleaned = passInput.value.replace(/[^A-Za-z0-9!@#$%^&*()_+\-=\[\]{};':"|,.<>/?~`]/g, '');
+        if (passInput.value !== cleaned) {
+          passInput.value = cleaned;
+        }
+      });
+
+      repeatInput.addEventListener('input', function () {
+        const cleaned = repeatInput.value.replace(/[^A-Za-z0-9!@#$%^&*()_+\-=\[\]{};':"|,.<>/?~`]/g, '');
+        if (repeatInput.value !== cleaned) {
+          repeatInput.value = cleaned;
+        }
+      });
+
+      authForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        setMessage('', '');
+        if (busy) return;
+
+        if (!window.SW_DB) {
+          setMessage('Database module (sw-db.js) not loaded.', 'error');
+          return;
+        }
+
+        if (regStep === 2) {
+          handleRegisterStep2();   // общий шаг ввода кода (и для регистрации, и для входа)
+        } else if (mode === 'login') {
+          handleLoginStep1();
+        } else {
+          handleRegisterStep1();
+        }
+      });
+
+      // Google sign-in: full-page redirect (same tab) instead of a small popup window.
+      function handleGoogleAccessToken(accessToken) {
+        fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: 'Bearer ' + accessToken }
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (info) {
+            if (!info || !info.email) {
+              setMessage('Could not read email from Google account.', 'error');
+              return;
+            }
+            const email = String(info.email).trim().toLowerCase();
+            if (info.email_verified === false) {
+              setMessage('This Google email is not verified.', 'error');
+              return;
+            }
+            if (!GMAIL_RE.test(email)) {
+              setMessage('Only @gmail.com accounts are supported.', 'error');
+              return;
+            }
+            // Админ-пошта: сервер проверяет токен Google и выдаёт админ-токен (видеть всех игроков)
+            fetch('/api/google-admin', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ accessToken: accessToken })
+            })
+              .then(function (r) { return r.json().catch(function () { return {}; }); })
+              .then(function (d) {
+                const isAdm = Boolean(d && d.admin && d.adminToken);
+                if (isAdm) window.SW_DB.setAdminToken(d.adminToken);
+                completeGoogleSignIn(email, buildGoogleNick(info, email), isAdm);
+              })
+              .catch(function () {
+                completeGoogleSignIn(email, buildGoogleNick(info, email), false);
+              });
+          })
+          .catch(function () {
+            setMessage('Could not reach Google. Check your connection and try again.', 'error');
+          });
+      }
+
+      function startGoogleRedirect() {
+        const arr = new Uint8Array(16);
+        crypto.getRandomValues(arr);
+        const state = Array.from(arr, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+        try { sessionStorage.setItem('sw_google_state', state); } catch (e) {}
+        const redirectUri = window.location.origin + window.location.pathname;
+        const params = new URLSearchParams({
+          client_id: GOOGLE_CLIENT_ID,
+          redirect_uri: redirectUri,
+          response_type: 'token',
+          scope: 'openid email profile',
+          prompt: 'select_account',
+          include_granted_scopes: 'true',
+          state: state
+        });
+        window.location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + params.toString());
+      }
+
+      // Return from Google: token (or error) arrives in the URL hash.
+      (function handleGoogleReturn() {
+        const hash = window.location.hash ? window.location.hash.slice(1) : '';
+        if (!hash) return;
+        const p = new URLSearchParams(hash);
+        if (!p.get('access_token') && !p.get('error')) return;
+
+        let saved = null;
+        try { saved = sessionStorage.getItem('sw_google_state'); sessionStorage.removeItem('sw_google_state'); } catch (e) {}
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+
+        if (p.get('error')) {
+          setMessage('Google sign-in was cancelled or failed.', 'error');
+          return;
+        }
+        if (!saved || p.get('state') !== saved) {
+          setMessage('Google sign-in failed (invalid state). Try again.', 'error');
+          return;
+        }
+        handleGoogleAccessToken(p.get('access_token'));
+      })();
+
+      codeInput.addEventListener('input', function () {
+        const cleaned = codeInput.value.replace(/\D/g, '').slice(0, 6);
+        if (codeInput.value !== cleaned) codeInput.value = cleaned;
+      });
+
+      resendBtn.addEventListener('click', function () {
+        if (busy || resendBtn.disabled) return;
+        sendCode();
+      });
+
+      editDataBtn.addEventListener('click', function () {
+        setMessage('', '');
+        setRegStep(1);
+      });
+
+      if (googleBtn) {
+        googleBtn.addEventListener('click', function () {
+          setMessage('', '');
+          startGoogleRedirect();
+        });
+      }
+
+      if (googleEmailInput) {
+        googleEmailInput.addEventListener('input', function () {
+          setGoogleEmailError('');
+        });
+      }
+
+      if (googleNickInput) {
+        googleNickInput.addEventListener('input', function () {
+          const cleaned = googleNickInput.value.replace(/[^A-Za-z0-9_-]/g, '');
+          if (googleNickInput.value !== cleaned) {
+            googleNickInput.value = cleaned;
+          }
+          setGoogleNickError('');
+        });
+      }
+
+      if (googleCancelBtn && googleModal) {
+        googleCancelBtn.addEventListener('click', function () {
+          setGoogleEmailError('');
+          setGoogleNickError('');
+          googleModal.classList.remove('open');
+        });
+      }
+
+      if (googleConfirmBtn && googleModal && googleEmailInput) {
+        googleConfirmBtn.addEventListener('click', function () {
+          const emailVal = googleEmailInput.value.trim();
+          const nickVal = googleNickInput ? googleNickInput.value.trim() : '';
+          completeGoogleSignIn(emailVal, nickVal);
+        });
+      }
+      // Початковий стан (режим логіну)
+      applyNickFieldMode();
+    })();
+  </script>
+</body>
+</html>
