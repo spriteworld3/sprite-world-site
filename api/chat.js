@@ -146,7 +146,7 @@ const handler = async (req) => {
   try {
     const email = await auth(req);
     if (!email) return json(401, { error: { message: "Увійди в акаунт знову (або зачекай кілька секунд на синхронізацію)." } });
-    const body = await req.json();
+    const body = JSON.parse((await req.text()) || "{}");
     const u = await usage(email);
     if (body.action === "usage") return json(200, { usage: view(u) });
 
