@@ -714,6 +714,8 @@
       box.innerHTML = '<b></b><div>Ви використали ліміт · <button type="button">більше</button></div><div class="usage-pop" hidden></div>';
       document.querySelector('#main header').after(box);
       box.querySelector('button').onclick = () => { const p = box.querySelector('.usage-pop'); p.hidden = !p.hidden; };
+      // дотик будь-де поза меню закриває його
+      document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#usageBar button, .usage-pop')) box.querySelector('.usage-pop').hidden = true; }, true);
     }
     const all = [u.msg, u.app, u.img];
     box.querySelector('b').textContent = Math.round(100 * all.reduce((s, x) => s + x.n, 0) / all.reduce((s, x) => s + x.max, 0)) + '%';

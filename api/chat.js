@@ -50,12 +50,24 @@ async function listModels() {
   return list.map((m) => ({ id: m.id, label: m.label, until: cd[m.id] || 0, tag: m.vision ? "бачить фото" : /coder|deepseek|120b|ultra|glm|kimi/i.test(m.model) ? "розумна, код" : m.rank >= 9 ? "швидка, слабша" : "звичайна", group: m.vision ? "👁 Бачать фото" : /coder|deepseek|120b|ultra|glm|kimi/i.test(m.model) ? "🧠 Розумні та код" : m.rank >= 9 ? "⚡ Швидкі та слабші" : "💬 Звичайні" }));
 }
 
-async function chat(wanted, messages, kind) {
+// прості запитання (привіт, шкільні) -> легші моделі, щоб берегти ліміти сильних
+const LIGHT = [/gpt-oss-20b/, /gemma.*(26|31)b/, /llama.*(8b|scout)/, /lightning/];
+const HARD = /```|код|code|скрипт|script|програм|плагін|плагин|конфіг|конфиг|сайт|html|python|java|зроби|сделай|створи|создай|напиши|виправ|исправ|переробь|доведи|докажи|детально|подробно|реферат|твір|сочинен|есе|эссе/i;
+function isSimple(messages, text) {
+  if (!text || text.length > 200 || HARD.test(text)) return false;
+  return !messages.slice(-4).some((m) => m.role !== "system" && String(m.content).includes("```"));
+}
+
+async function chat(wanted, messages, kind, text) {
   const list = await allModels();
   const cd = await cooldowns();
   const vision = messages.some((m) => Array.isArray(m.content) && m.content.some((c) => c.type === "image_url"));
   const chosen = list.find((m) => m.id === wanted); // тільки зі списку безкоштовних
   let pool = list.filter((m) => !cd[m.id] && (!vision || m.vision));
+  if (!chosen && !vision && kind !== "app" && isSimple(messages, text)) {
+    const order = (m) => { const i = LIGHT.findIndex((r) => r.test(m.model.toLowerCase())); return i < 0 ? 100 : i * 10 + { groq: 0, or: 1, cf: 2 }[m.p]; };
+    pool.sort((a, b) => order(a) - order(b));
+  }
   if (chosen && pool.includes(chosen)) pool = [chosen, ...pool.filter((m) => m !== chosen)];
   const start = Date.now();
   let changed = false, out = null;
@@ -167,7 +179,7 @@ const handler = async (req) => {
       reply = "Готово 🖼"; model = source ? "FLUX.2 Klein" : "FLUX schnell";
     } else {
       if (body.kind === "app" && messages[0]) messages[0].content += "\nFor a game, site or mini app return one complete self-contained ```html block that runs as is, with good graphics (CSS, canvas, SVG). For photos use placeholders like img:cat or img:space-background as the URL (English words); they are replaced with real pictures.";
-      const out = await chat(body.model, messages, body.kind);
+      const out = await chat(body.model, messages, body.kind, text);
       if (!out) return json(503, { error: { message: "Усі безкоштовні моделі зараз зайняті або на ліміті. Спробуй трохи пізніше." } });
       reply = body.kind === "app" ? await fillImages(out.text) : out.text;
       model = out.model;

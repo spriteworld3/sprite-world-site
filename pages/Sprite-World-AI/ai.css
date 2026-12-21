@@ -1046,7 +1046,7 @@ textarea {
 #usageBar{position:relative;text-align:center;font-size:12px;padding:4px}
 #usageBar b{font-size:15px}
 #usageBar button{border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer}
-.usage-pop{position:absolute;left:50%;transform:translateX(-50%);top:100%;z-index:30;white-space:pre-line;text-align:left;width:min(340px,92vw);padding:12px;border-radius:12px;background:#fff;color:#111;box-shadow:0 8px 30px #0004;line-height:1.8}
+.usage-pop{position:absolute;left:50%;transform:translateX(-50%);top:100%;z-index:30;white-space:pre-line;text-align:left;width:min(340px,92vw);padding:12px;border-radius:12px;background:var(--k26262c);color:var(--text-strong);border:1px solid #8884;box-shadow:0 8px 30px #0004;line-height:1.8}
 .run-frame{width:100%;height:min(70vh,560px);border:1px solid #8886;border-radius:10px;background:#fff;margin-top:8px}
 .gen-img{display:block;max-width:min(100%,420px);border-radius:12px;margin-top:8px}
 .del-yes{margin-left:6px;cursor:pointer}
