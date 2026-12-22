@@ -759,7 +759,7 @@
     };
     div.appendChild(btn);
     const full = document.createElement('button');
-    full.type = 'button'; full.className = 'dl-btn'; full.textContent = '⛶ На весь екран';
+    full.type = 'button'; full.className = 'dl-btn'; full.textContent = 'На весь екран';
     full.onclick = () => {
       if (!frame) btn.onclick();
       const open = frame.requestFullscreen || frame.webkitRequestFullscreen;

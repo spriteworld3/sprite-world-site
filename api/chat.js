@@ -75,7 +75,8 @@ async function chat(wanted, messages, kind, text) {
   if (chosen && pool.includes(chosen)) pool = [chosen, ...pool.filter((m) => m !== chosen)];
   const start = Date.now();
   let changed = false, out = null;
-  for (const m of pool.slice(0, 6)) {
+  const why429 = [];
+  for (const m of pool) {
     const left = 280000 - (Date.now() - start);
     if (left < 5000) break;
     const url = m.p === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : m.p === "or" ? "https://openrouter.ai/api/v1/chat/completions" : cfUrl("v1/chat/completions");
@@ -105,11 +106,17 @@ async function chat(wanted, messages, kind, text) {
         text += part; why = more.choices[0].finish_reason;
       }
       if (r.ok && text) { out = { text: String(text).trim(), model: m.label }; break; }
+      why429.push(m.p + " " + r.status);
       if (r.status === 429 || r.status === 402) {
         const sec = Number(r.headers.get("retry-after")) || 600;
         cd[m.id] = Date.now() + sec * 1000; changed = true;
       }
-    } catch (_) {}
+    } catch (_) { why429.push(m.p + " timeout"); }
+  }
+  if (!out) {
+    const tally = {};
+    for (const w of why429) tally[w] = (tally[w] || 0) + 1;
+    chat.last = Object.entries(tally).map(([k, n]) => k + " ×" + n).join(", ") || "усі моделі на паузі";
   }
   if (changed) await limits().setJSON("cooldown", cd);
   return out;
@@ -176,6 +183,7 @@ const EDIT = /^\s*(зміни|додай|прибери|заміни|переф�
 const SCENE = /анімац|анимац|animat|мультик|мультяш|сцен|схож|похож|код|code|canvas|svg|html/i;
 const MAKE = /зроби(?!ш)|створи(?!ш)|напиши(?!ш)|сделай|создай|make|create/i;
 const GAME = /(?<![а-яіїєґ])(гру|гра|ігру|игру|игра)(?![а-яіїєґ])|game|[23]\s?[dд](?![а-яa-z])|сайт|програм/i;
+const CHANGE = /добав|додай|зроби(?!ш)|зміни|виправ|прибери|заміни|перероби|покращ|сделай|измени|исправ|убери|замени|переделай|улучш|add|fix|change|remove|make/i;
 const HELP_NOTE = "\nHelp with every normal request and just do it. Do not refuse, apologise or list limitations for ordinary tasks; say you cannot only when it is truly impossible or unsafe.";
 const PHOTO_NOTE = "\nThe app lets users attach photos with the + button. Never say you cannot view or process images. If the user offers a photo but none is attached yet, tell them to send it.";
 const ART_NOTE = "\nGraphics must look like a polished cartoon illustration, not plain circles and rectangles: use inline SVG with a viewBox that fits the whole scene on a narrow phone screen (width:100%, height:auto, nothing cropped), characters with faces, eyes, hair, arms, legs and clothes, a detailed background with depth, gradients and shadows, and smooth CSS animations. If a photo is attached, follow its layout, number of people, poses, clothing colours and objects as a stylized cartoon; do not try to identify anyone.";
@@ -194,7 +202,11 @@ const handler = async (req) => {
     const text = String(body.text || "");
     const source = body.image;
     const scene = ((SCENE.test(text) && (source || MAKE.test(text))) || (GAME.test(text) && MAKE.test(text))) && !(!source && DRAW.test(text));
-    const kind = scene ? "app" : body.kind;
+    const lastBot = [...messages].reverse().find((m) => m.role === "assistant");
+    const fix = !source && CHANGE.test(text) && !DRAW.test(text) && String(lastBot?.content || "").includes("```html");
+    const kind = scene || fix ? "app" : body.kind;
+    // залишаємо тільки останню версію коду, щоб запит вміщався в ліміти моделей
+    for (const m of messages) if (m.role === "assistant" && m !== lastBot && typeof m.content === "string") m.content = m.content.replace(/```[\s\S]*?```/g, "[old code omitted]");
     const isImg = kind !== "app" && (source ? EDIT.test(text) : DRAW.test(text));
     if (messages[0]?.role === "system") messages[0].content += HELP_NOTE + PHOTO_NOTE + (kind === "app" ? ART_NOTE : "");
     const bucket = isImg ? "img" : kind === "app" ? "app" : "msg";
@@ -210,7 +222,7 @@ const handler = async (req) => {
     } else {
       if (kind === "app" && messages[0]) messages[0].content += "\nFor a game, site or mini app return one complete self-contained ```html block that runs as is, with good graphics (CSS, canvas, SVG). It must really work: no TODOs or missing functions, on-screen touch controls for phones plus keyboard, a canvas that resizes to the window, a start screen, score and restart. For 2D use canvas with detailed sprites drawn in code, particles and smooth animation. For 3D load <script src=\"https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js\"></script> (global THREE, only r128 features, no addons), with lights, shadows and fog. Keep the code compact enough to finish completely. For photos use placeholders like img:cat or img:space-background as the URL (English words); they are replaced with real pictures.";
       const out = await chat(body.model, messages, kind, text);
-      if (!out) return json(503, { error: { message: "Усі безкоштовні моделі зараз зайняті або на ліміті. Спробуй трохи пізніше." } });
+      if (!out) return json(503, { error: { message: "Усі безкоштовні моделі зараз зайняті або на ліміті. Спробуй трохи пізніше. (" + chat.last + ")" } });
       reply = kind === "app" ? await fillImages(out.text) : out.text;
       model = out.model;
     }
