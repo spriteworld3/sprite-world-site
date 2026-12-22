@@ -537,7 +537,7 @@
       if (before.trim()) {
         const p = document.createElement('div');
         p.className = 'msg-text';
-        p.textContent = before.trim();
+        setLinkedText(p, before.trim());
         wrap.appendChild(p);
       }
 
@@ -575,7 +575,7 @@
     if (rest.trim() || wrap.childNodes.length === 0) {
       const p = document.createElement('div');
       p.className = 'msg-text';
-      p.textContent = rest.trim() || (isPending ? 'Думаю...' : '');
+      setLinkedText(p, rest.trim() || (isPending ? 'Думаю...' : ''));
       wrap.appendChild(p);
     }
 
@@ -766,6 +766,20 @@
       if (open) open.call(frame);
     };
     div.appendChild(full);
+  }
+
+  // Делает ссылки кликабельными (без innerHTML, только http/https)
+  function setLinkedText(el, text) {
+    el.textContent = '';
+    String(text).split(/<?(https?:\/\/[^\s<>"]+)>?/g).forEach((part, i) => {
+      if (!(i % 2)) { el.appendChild(document.createTextNode(part)); return; }
+      const url = part.replace(/[.,;:!?)\]*]+$/, '');
+      const a = document.createElement('a');
+      a.href = url; a.textContent = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.style.color = '#60a5fa'; a.style.wordBreak = 'break-all';
+      el.appendChild(a);
+      el.appendChild(document.createTextNode(part.slice(url.length)));
+    });
   }
 
   function appendBotMsg(text, modelName, mode, isPending, idx, isError) {
