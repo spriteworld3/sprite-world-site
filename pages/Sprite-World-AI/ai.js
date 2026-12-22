@@ -758,6 +758,14 @@
       div.appendChild(frame); btn.textContent = '■ Закрити'; frame.focus();
     };
     div.appendChild(btn);
+    const full = document.createElement('button');
+    full.type = 'button'; full.className = 'dl-btn'; full.textContent = '⛶ На весь екран';
+    full.onclick = () => {
+      if (!frame) btn.onclick();
+      const open = frame.requestFullscreen || frame.webkitRequestFullscreen;
+      if (open) open.call(frame);
+    };
+    div.appendChild(full);
   }
 
   function appendBotMsg(text, modelName, mode, isPending, idx, isError) {

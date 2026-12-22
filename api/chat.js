@@ -3,7 +3,9 @@ const crypto = require("node:crypto");
 const { getStore, wrapWeb } = require("./_lib");
 
 const DAY = 864e5;
-const LIMITS = { msg: 120, app: 10, img: 10 };
+// повідомлення та ігри скидаються разом кожні 2 години, картинки — раз на добу
+const WINDOW = { msg: 2 * 36e5, app: 2 * 36e5, img: DAY };
+const LIMITS = { msg: 100, app: 15, img: 15 };
 const NAMES = { msg: "повідомлень", app: "ігор/сайтів/програм", img: "картинок" };
 const env = process.env;
 const orKey = () => env.OPENROUTER_API_KEY || env.OWNER_AI_KEY || env.AI_API_KEY || env.OPENROUTER_KEY || env.AI_KEY;
@@ -68,11 +70,13 @@ async function chat(wanted, messages, kind, text) {
     const order = (m) => { const i = LIGHT.findIndex((r) => r.test(m.model.toLowerCase())); return i < 0 ? 100 : i * 10 + { groq: 0, or: 1, cf: 2 }[m.p]; };
     pool.sort((a, b) => order(a) - order(b));
   }
+  // фото + код: спершу сильніша модель із зором
+  if (!chosen && vision) pool.sort((a, b) => /gemma.*31b/.test(b.model) - /gemma.*31b/.test(a.model));
   if (chosen && pool.includes(chosen)) pool = [chosen, ...pool.filter((m) => m !== chosen)];
   const start = Date.now();
   let changed = false, out = null;
   for (const m of pool.slice(0, 6)) {
-    const left = 52000 - (Date.now() - start);
+    const left = 280000 - (Date.now() - start);
     if (left < 5000) break;
     const url = m.p === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : m.p === "or" ? "https://openrouter.ai/api/v1/chat/completions" : cfUrl("v1/chat/completions");
     const key = m.p === "groq" ? env.GROQ_API_KEY : m.p === "or" ? orKey() : env.CF_API_TOKEN;
@@ -80,11 +84,26 @@ async function chat(wanted, messages, kind, text) {
       const r = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json", Authorization: "Bearer " + key },
-        body: JSON.stringify({ model: m.model, messages, max_tokens: kind === "app" ? 7000 : 2048 }),
-        signal: AbortSignal.timeout(Math.min(left, kind === "app" ? 45000 : 22000)),
+        body: JSON.stringify({ model: m.model, messages, max_tokens: kind === "app" ? (m.p === "or" ? 16000 : 7000) : 2048 }),
+        signal: AbortSignal.timeout(Math.min(left, kind === "app" ? 120000 : 25000)),
       });
       const d = await r.json().catch(() => ({}));
-      const text = d.choices?.[0]?.message?.content;
+      let text = d.choices?.[0]?.message?.content;
+      // код обірвався на півслові -> просимо продовжити
+      let why = d.choices?.[0]?.finish_reason;
+      for (let i = 0; i < 2 && r.ok && text && kind === "app" && why === "length"; i++) {
+        const time = 280000 - (Date.now() - start);
+        if (time < 10000) break;
+        const more = await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/json", Authorization: "Bearer " + key },
+          body: JSON.stringify({ model: m.model, max_tokens: 6000, messages: [...messages, { role: "assistant", content: text }, { role: "user", content: "Continue exactly from the last character. No repetition, no comments, do not reopen the code block." }] }),
+          signal: AbortSignal.timeout(Math.min(time, 90000)),
+        }).then((x) => x.json()).catch(() => null);
+        const part = more?.choices?.[0]?.message?.content;
+        if (!part) break;
+        text += part; why = more.choices[0].finish_reason;
+      }
       if (r.ok && text) { out = { text: String(text).trim(), model: m.label }; break; }
       if (r.status === 429 || r.status === 402) {
         const sec = Number(r.headers.get("retry-after")) || 600;
@@ -130,11 +149,11 @@ async function usage(email) {
   const now = Date.now();
   for (const k in LIMITS) {
     const b = u[k];
-    if (!b || now >= (b.until || b.start + DAY)) u[k] = { n: 0, start: now, until: 0 };
+    if (!b || now >= (b.until || b.start + WINDOW[k]) || b.until - now > WINDOW[k]) u[k] = { n: 0, start: now, until: 0 };
   }
   return u;
 }
-const view = (u) => Object.fromEntries(Object.keys(LIMITS).map((k) => [k, { n: u[k].n, max: LIMITS[k], resetAt: u[k].n ? u[k].until || u[k].start + DAY : 0 }]));
+const view = (u) => Object.fromEntries(Object.keys(LIMITS).map((k) => [k, { n: u[k].n, max: LIMITS[k], resetAt: u[k].n ? u[k].until || u[k].start + WINDOW[k] : 0 }]));
 
 async function auth(req) {
   const email = String(req.headers.get("x-sw-email") || "").trim().toLowerCase();
@@ -153,6 +172,14 @@ async function auth(req) {
 const DRAW = /(намалюй|нарисуй|^draw )|(створи|згенеруй|зроби|сгенерируй|создай|сделай|generate|create|make)[^.\n]{0,30}(фото|зображен|картин|малюн|аватар|изображен|рисунок|image|picture)/i;
 const EDIT = /^\s*(зміни|додай|прибери|заміни|перефарбуй|відредагуй|зроби|измени|добавь|убери|замени|сделай|edit|add|remove|change|make)/i;
 
+// "зроби анімацію / щось схоже" -> код із графікою (а не редагування фото)
+const SCENE = /анімац|анимац|animat|мультик|мультяш|сцен|схож|похож|код|code|canvas|svg|html/i;
+const MAKE = /зроби(?!ш)|створи(?!ш)|напиши(?!ш)|сделай|создай|make|create/i;
+const GAME = /(?<![а-яіїєґ])(гру|гра|ігру|игру|игра)(?![а-яіїєґ])|game|[23]\s?[dд](?![а-яa-z])|сайт|програм/i;
+const HELP_NOTE = "\nHelp with every normal request and just do it. Do not refuse, apologise or list limitations for ordinary tasks; say you cannot only when it is truly impossible or unsafe.";
+const PHOTO_NOTE = "\nThe app lets users attach photos with the + button. Never say you cannot view or process images. If the user offers a photo but none is attached yet, tell them to send it.";
+const ART_NOTE = "\nGraphics must look like a polished cartoon illustration, not plain circles and rectangles: use inline SVG with a viewBox that fits the whole scene on a narrow phone screen (width:100%, height:auto, nothing cropped), characters with faces, eyes, hair, arms, legs and clothes, a detailed background with depth, gradients and shadows, and smooth CSS animations. If a photo is attached, follow its layout, number of people, poses, clothing colours and objects as a stylized cartoon; do not try to identify anyone.";
+
 const handler = async (req) => {
   if (req.method !== "POST") return json(405, { error: { message: "Method not allowed" } });
   try {
@@ -166,8 +193,11 @@ const handler = async (req) => {
     while (messages.length > 3 && JSON.stringify(messages.slice(1, -1)).length > 60000) messages.splice(1, 1);
     const text = String(body.text || "");
     const source = body.image;
-    const isImg = body.kind !== "app" && (source ? EDIT.test(text) : DRAW.test(text));
-    const bucket = isImg ? "img" : body.kind === "app" ? "app" : "msg";
+    const scene = ((SCENE.test(text) && (source || MAKE.test(text))) || (GAME.test(text) && MAKE.test(text))) && !(!source && DRAW.test(text));
+    const kind = scene ? "app" : body.kind;
+    const isImg = kind !== "app" && (source ? EDIT.test(text) : DRAW.test(text));
+    if (messages[0]?.role === "system") messages[0].content += HELP_NOTE + PHOTO_NOTE + (kind === "app" ? ART_NOTE : "");
+    const bucket = isImg ? "img" : kind === "app" ? "app" : "msg";
     const b = u[bucket];
     if (b.n >= LIMITS[bucket]) return json(429, { error: { code: "limit", message: `Твій ліміт ${NAMES[bucket]} закінчився.`, resetAt: b.until }, usage: view(u) });
 
@@ -178,13 +208,16 @@ const handler = async (req) => {
       img = await image(t?.text || text, source);
       reply = "Готово 🖼"; model = source ? "FLUX.2 Klein" : "FLUX schnell";
     } else {
-      if (body.kind === "app" && messages[0]) messages[0].content += "\nFor a game, site or mini app return one complete self-contained ```html block that runs as is, with good graphics (CSS, canvas, SVG). For photos use placeholders like img:cat or img:space-background as the URL (English words); they are replaced with real pictures.";
-      const out = await chat(body.model, messages, body.kind, text);
+      if (kind === "app" && messages[0]) messages[0].content += "\nFor a game, site or mini app return one complete self-contained ```html block that runs as is, with good graphics (CSS, canvas, SVG). It must really work: no TODOs or missing functions, on-screen touch controls for phones plus keyboard, a canvas that resizes to the window, a start screen, score and restart. For 2D use canvas with detailed sprites drawn in code, particles and smooth animation. For 3D load <script src=\"https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js\"></script> (global THREE, only r128 features, no addons), with lights, shadows and fog. Keep the code compact enough to finish completely. For photos use placeholders like img:cat or img:space-background as the URL (English words); they are replaced with real pictures.";
+      const out = await chat(body.model, messages, kind, text);
       if (!out) return json(503, { error: { message: "Усі безкоштовні моделі зараз зайняті або на ліміті. Спробуй трохи пізніше." } });
-      reply = body.kind === "app" ? await fillImages(out.text) : out.text;
+      reply = kind === "app" ? await fillImages(out.text) : out.text;
       model = out.model;
     }
-    if (!b.n) { b.start = Date.now(); b.until = b.start + DAY; } // 24 год рівно від першого використання
+    if (!b.n) { // таймер стартує з першого використання; повідомлення й ігри мають спільний
+      const other = bucket === "msg" ? u.app : bucket === "app" ? u.msg : null;
+      b.start = Date.now(); b.until = other?.n ? other.until : b.start + WINDOW[bucket];
+    }
     b.n++;
     await limits().setJSON("u_" + email, u);
     return json(200, { reply, model, image: img, usage: view(u) });
