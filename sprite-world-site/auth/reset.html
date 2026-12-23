@@ -5,19 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Reset password</title>
   <link rel="stylesheet" href="auth.css">
-  <style>
-    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1120;color:#e2e8f0;font-family:sans-serif}
-    form{width:min(320px,90vw);display:flex;flex-direction:column;gap:12px}
-    input,button{padding:12px;border-radius:8px;border:1px solid #334155;font-size:15px}
-    button{background:#2563eb;color:#fff;cursor:pointer}
-    button:disabled{opacity:.6;cursor:default}
-    a{color:#60a5fa}
-    [hidden]{display:none !important}
-    .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px}
-    .card{width:100%;max-width:360px;background:#151821;border:1px solid #2a3246;border-radius:14px;padding:24px;text-align:center;display:flex;flex-direction:column;gap:12px;box-shadow:0 14px 36px rgba(0,0,0,.55)}
-    .card p{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
-    .code{font-size:36px;font-weight:800;letter-spacing:10px;color:#facc15}
-  </style>
+  <link rel="stylesheet" href="reset.css">
 </head>
 <body>
   <form id="f">
@@ -41,123 +29,6 @@
     </div>
   </div>
 
-  <script>
-    const $ = (id) => document.getElementById(id);
-    const HOME = '../index.html';
-    const WAIT_KEY = 'sw_reset_wait';
-    const token = location.hash.slice(1);
-    let step;      // request | approve | password
-    let rid = '';
-    let timer = null;
-
-    function setStep(next) {
-      step = next;
-      $('msg').textContent = '';
-      $('btn').disabled = false;
-      $('hint').hidden = next !== 'approve';
-      $('b').hidden = next !== 'password';
-      $('b').required = next === 'password';
-      $('a').value = $('b').value = '';
-      $('a').removeAttribute('inputmode');
-      $('a').removeAttribute('maxlength');
-      if (next === 'request') {
-        $('title').textContent = 'Reset password';
-        Object.assign($('a'), { type: 'text', placeholder: 'Nickname or email' });
-        $('btn').textContent = 'Send link';
-      } else if (next === 'approve') {
-        $('title').textContent = 'Confirm password reset';
-        $('hint').textContent = 'Enter the 4-digit code shown on the device where you asked for the reset. If you did not ask for it, just close this page.';
-        Object.assign($('a'), { type: 'text', placeholder: '4-digit code', inputMode: 'numeric', maxLength: 4 });
-        $('btn').textContent = 'Confirm';
-      } else {
-        $('title').textContent = 'New password';
-        Object.assign($('a'), { type: 'password', placeholder: 'New password' });
-        $('btn').textContent = 'Save password';
-      }
-    }
-
-    async function api(body) {
-      const r = await fetch('/api/reset-password', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || 'Error. Try again later.');
-      return d;
-    }
-
-    function stopWaiting() {
-      clearTimeout(timer);
-      timer = null;
-      $('modal').hidden = true;
-      sessionStorage.removeItem(WAIT_KEY);
-    }
-
-    function goHome(text) {
-      $('msg').textContent = text;
-      $('btn').disabled = true;
-      setTimeout(() => location.replace(HOME), 1500);
-    }
-
-    // віконечко: чекаємо, поки натиснуть Confirm у листі
-    function wait(data) {
-      rid = data.rid;
-      sessionStorage.setItem(WAIT_KEY, JSON.stringify(data));
-      $('sentTo').textContent = data.sentTo;
-      $('code').textContent = data.code;
-      $('modal').hidden = false;
-      clearTimeout(timer);
-      const poll = async () => {
-        const mine = timer;
-        let status = 'waiting';
-        try { status = (await api({ action: 'status', rid: data.rid })).status; } catch (_) { /* повторимо */ }
-        if (mine !== timer) return; // вікно закрили, поки чекали відповідь
-        if (status === 'confirmed') { stopWaiting(); setStep('password'); $('a').focus(); return; }
-        if (status === 'done') { stopWaiting(); goHome('Password changed! Redirecting…'); return; }
-        if (status === 'expired') { stopWaiting(); $('msg').textContent = 'The link expired. Request a new one.'; return; }
-        timer = setTimeout(poll, 3000);
-      };
-      timer = setTimeout(poll, 3000);
-    }
-
-    $('close').onclick = () => { stopWaiting(); $('btn').disabled = false; };
-    // посилання з листа відкрили в цій самій вкладці
-    window.addEventListener('hashchange', () => location.reload());
-
-    $('f').onsubmit = async (e) => {
-      e.preventDefault();
-      const value = $('a').value;
-      if (step === 'password' && value !== $('b').value) { $('msg').textContent = 'Passwords do not match.'; return; }
-      $('btn').disabled = true;
-      $('msg').textContent = '';
-      try {
-        if (step === 'request') {
-          wait(await api({ action: 'request', login: value.trim() }));
-        } else if (step === 'approve') {
-          await api({ action: 'approve', token, code: value.trim() });
-          $('a').hidden = $('btn').hidden = $('hint').hidden = true;
-          $('msg').textContent = 'Confirmed! Go back to the device where you asked for the reset and enter your new password there.';
-        } else {
-          const d = await api({ action: 'reset', rid, password: value });
-          // обновляем пароль и в этом браузере
-          const users = JSON.parse(localStorage.getItem('sw_db_users_v1') || '[]');
-          users.forEach((u) => { if (String(u.email).toLowerCase() === d.email) u.password = value; });
-          localStorage.setItem('sw_db_users_v1', JSON.stringify(users));
-          history.replaceState(null, '', location.pathname);
-          goHome('Password changed! Redirecting…');
-        }
-      } catch (err) {
-        $('msg').textContent = err.message;
-        $('btn').disabled = false;
-      }
-    };
-
-    if (token) {
-      setStep('approve');
-    } else {
-      setStep('request');
-      const saved = JSON.parse(sessionStorage.getItem(WAIT_KEY) || 'null');
-      if (saved) wait(saved); // сторінку оновили під час очікування
-    }
-  </script>
+  <script src="reset.js"></script>
 </body>
 </html>
