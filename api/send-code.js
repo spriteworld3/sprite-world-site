@@ -72,6 +72,7 @@ const handler = async function (event) {
         },
         to: [{ email: cleanEmail, name: cleanName }],
         templateId: 1,
+        subject: "Your activation code: " + code,
         params: { NAME: cleanName, CODE: code },
       }),
     });

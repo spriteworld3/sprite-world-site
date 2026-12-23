@@ -1,6 +1,8 @@
 const $ = (id) => document.getElementById(id);
 const HOME = '../index.html';
 const WAIT_KEY = 'sw_reset_wait';
+let device = localStorage.getItem('sw_device');
+if (!device) localStorage.setItem('sw_device', (device = crypto.randomUUID()));
 const token = location.hash.slice(1);
 let step;      // request | approve | password
 let rid = '';
@@ -10,7 +12,7 @@ function setStep(next) {
   step = next;
   $('msg').textContent = '';
   $('btn').disabled = false;
-  $('hint').hidden = next !== 'approve';
+  $('hint').hidden = $('block').hidden = next !== 'approve';
   $('b').hidden = next !== 'password';
   $('b').required = next === 'password';
   $('a').value = $('b').value = '';
@@ -24,7 +26,7 @@ function setStep(next) {
     $('btn').textContent = 'Send link';
   } else if (next === 'approve') {
     $('title').textContent = 'Confirm password reset';
-    $('hint').textContent = 'Enter the 4-digit code shown on the device where you asked for the reset. If you did not ask for it, just close this page.';
+    $('hint').textContent = 'Enter the 4-digit code shown on the device where you asked for the reset. If you did not ask for it, press Block.';
     Object.assign($('a'), { type: 'text', placeholder: '4-digit code', inputMode: 'numeric', maxLength: 4 });
     $('btn').textContent = 'Confirm';
     if (own) { // код уже відомий цьому браузеру
@@ -75,6 +77,7 @@ function wait(data) {
     try { status = (await api({ action: 'status', rid: data.rid })).status; } catch (_) { /* повторимо */ }
     if (mine !== timer) return; // вікно закрили, поки чекали відповідь
     if (status === 'confirmed') { stopWaiting(); setStep('password'); $('a').focus(); return; }
+    if (status === 'blocked') { stopWaiting(); $('msg').textContent = 'The account owner blocked this request.'; return; }
     if (status === 'done') { stopWaiting(); goHome('Password changed! Redirecting…'); return; }
     if (status === 'expired') { stopWaiting(); $('msg').textContent = 'The link expired. Request a new one.'; return; }
     timer = setTimeout(poll, 3000);
@@ -94,12 +97,12 @@ $('f').onsubmit = async (e) => {
   $('msg').textContent = '';
   try {
     if (step === 'request') {
-      wait(await api({ action: 'request', login: value.trim() }));
+      wait(await api({ action: 'request', login: value.trim(), device }));
     } else if (step === 'approve') {
       await api({ action: 'approve', token, code: own ? own.code : value.trim() });
       // той самий браузер, що й просив скидання: міняємо пароль тут
       if (own) { rid = own.rid; localStorage.removeItem(WAIT_KEY); $('a').hidden = false; setStep('password'); return; }
-      $('a').hidden = $('btn').hidden = $('hint').hidden = true;
+      $('block').hidden = $('a').hidden = $('btn').hidden = $('hint').hidden = true;
       $('msg').textContent = 'Confirmed! Go back to the device where you asked for the reset and enter your new password there.';
     } else {
       const d = await api({ action: 'reset', rid, password: value });
@@ -115,6 +118,18 @@ $('f').onsubmit = async (e) => {
     if (step === 'approve' && own) { own = null; setStep('approve'); }
     $('msg').textContent = err.message;
     $('btn').disabled = false;
+  }
+};
+
+$('block').onclick = async () => {
+  $('block').disabled = true;
+  try {
+    await api({ action: 'block', token });
+    $('block').hidden = $('btn').hidden = $('hint').hidden = true;
+    $('msg').textContent = 'Blocked. The password was not changed.';
+  } catch (err) {
+    $('msg').textContent = err.message;
+    $('block').disabled = false;
   }
 };
 

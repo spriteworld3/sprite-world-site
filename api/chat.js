@@ -248,6 +248,12 @@ const handler = async (req) => {
     const u = await usage(email);
     if (body.action === "usage") return json(200, { usage: view(u) });
 
+    if (body.action === "translate") {
+      const to = { uk: "Ukrainian", ru: "Russian", en: "English" }[body.lang];
+      if (!to) return json(400, { error: { message: "Bad language" } });
+      const t = await chat("", [{ role: "system", content: `Translate the text into ${to}. Keep formatting, links and code blocks unchanged. Reply with the translation only.` }, { role: "user", content: String(body.text || "").slice(0, 8000) }], "chat");
+      return json(200, { text: t?.text || "" });
+    }
     const messages = (body.messages || []).slice(-30);
     while (messages.length > 3 && JSON.stringify(messages.slice(1, -1)).length > 60000) messages.splice(1, 1);
     const text = String(body.text || "");

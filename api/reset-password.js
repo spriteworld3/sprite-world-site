@@ -30,6 +30,15 @@ async function findAccounts(store, email) {
   return list.filter((a) => a && !a.deleted && a.email === email);
 }
 
+const DAY = 86400000;
+// хто просить скидання: пристрій та IP (окремо для кожного акаунта)
+const clientIp = (req) => String(req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+const whoKeys = (req, device) => [device && "d:" + String(device).slice(0, 64), clientIp(req) && "i:" + clientIp(req)].filter(Boolean).map(hash);
+async function banOf(store, email, who) {
+  const all = await Promise.all(who.map((w) => store.get("b_" + email + "_" + w)));
+  return { until: Math.max(0, ...all.map((b) => b?.until || 0)), year: all.some((b) => b?.year && b.until > Date.now()) };
+}
+
 module.exports = wrapWeb(async (req) => {
   if (req.method !== "POST") return json(405, { error: "Method Not Allowed" });
   let body;
@@ -54,6 +63,8 @@ module.exports = wrapWeb(async (req) => {
 
     // rid знає лише пристрій, що просив скидання; code він показує на екрані
     const rid = crypto.randomBytes(32).toString("base64url");
+    const who = whoKeys(req, body.device);
+    let blocked = false;
     const code = String(crypto.randomInt(1000, 10000));
     const exp = Date.now() + TTL;
     await resets.setJSON("r_" + hash(rid), { exp });
@@ -63,11 +74,12 @@ module.exports = wrapWeb(async (req) => {
     for (const email of emails) {
       const found = await findAccounts(store, email);
       if (!found.length) continue;
+      if ((await banOf(resets, email, who)).until > Date.now()) { blocked = true; continue; }
       const last = await resets.get("c_" + email);
       if (last && Date.now() - last.at < 60000) { throttled = true; continue; }
       await resets.setJSON("c_" + email, { at: Date.now() });
       const token = crypto.randomBytes(32).toString("base64url");
-      await resets.setJSON("t_" + hash(token), { email, exp, rid: hash(rid), code });
+      await resets.setJSON("t_" + hash(token), { email, exp, rid: hash(rid), who, code });
       const link = `${site}/auth/reset.html#${token}`;
       const r = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST",
@@ -84,6 +96,7 @@ module.exports = wrapWeb(async (req) => {
       else console.error("Brevo error", r.status);
     }
     if (!sent.length) {
+      if (blocked) return json(403, { error: "Password recovery for this account is blocked for you." });
       return throttled
         ? json(429, { error: "An email was just sent. Wait 1 minute and try again." })
         : json(502, { error: "Could not send the email. Try again later." });
@@ -96,7 +109,7 @@ module.exports = wrapWeb(async (req) => {
   if (body.action === "status") {
     const r = await resets.get("r_" + hash(String(body.rid || "")));
     if (!r || Date.now() > r.exp) return json(200, { status: "expired" });
-    return json(200, { status: r.done ? "done" : r.tokenKey ? "confirmed" : "waiting" });
+    return json(200, { status: r.blocked ? "blocked" : r.done ? "done" : r.tokenKey ? "confirmed" : "waiting" });
   }
 
   // Confirm з листа (наприклад, з телефону)
@@ -111,6 +124,34 @@ module.exports = wrapWeb(async (req) => {
     if (!r || r.done) return json(400, { error: "This request is no longer active." });
     await resets.setJSON("r_" + t.rid, { exp: r.exp, tokenKey: key });
     return json(200, { ok: true });
+  }
+
+  // Block з листа: 1 день; 3 блокування за 30 днів — рік (відновлення і вхід у цей акаунт)
+  if (body.action === "block") {
+    const key = "t_" + hash(String(body.token || ""));
+    const t = await resets.get(key);
+    if (!t || Date.now() > t.exp) return json(400, { error: "The link is invalid or expired." });
+    const mine = whoKeys(req, "")[0]; // IP власника не блокуємо
+    for (const w of t.who || []) {
+      if (w === mine) continue;
+      const id = "b_" + t.email + "_" + w;
+      const old = await resets.get(id);
+      const hits = [...(old?.hits || []).filter((x) => Date.now() - x < 30 * DAY), Date.now()];
+      const year = hits.length >= 3 || Boolean(old?.year && old.until > Date.now());
+      await resets.setJSON(id, { hits, year, until: Date.now() + (year ? 365 : 1) * DAY });
+    }
+    await resets.delete(key);
+    await resets.setJSON("r_" + t.rid, { exp: t.exp, done: true, blocked: true });
+    return json(200, { ok: true });
+  }
+
+  // чи заблоковано вхід у цей акаунт з цього пристрою
+  if (body.action === "check") {
+    const login = String(body.login || "").trim().toLowerCase();
+    const emails = login.includes("@") ? [login] : await emailsByNick(store, login);
+    const who = whoKeys(req, body.device);
+    for (const email of emails) if ((await banOf(resets, email, who)).year) return json(200, { banned: true });
+    return json(200, { banned: false });
   }
 
   if (body.action === "reset") {

@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sign In & Register — SpriteWorld</title>
+  <link rel="icon" href="/logo.jpg">
   <link rel="stylesheet" href="auth.css" />
   <style>
     .google-modal-backdrop {
@@ -123,7 +124,7 @@
 <body>
   <div class="auth-wrapper">
     <div class="auth-card">
-      <div class="auth-logo">SW</div>
+      <img class="auth-logo" src="../logo.jpg" alt="Sprite World">
       <h1 id="authTitle" class="auth-title">Sign In</h1>
       <p id="authSubtitle" class="auth-subtitle">Enter your nickname and password or continue with Google</p>
 
@@ -794,7 +795,15 @@
         if (regStep === 2) {
           handleRegisterStep2();   // общий шаг ввода кода (и для регистрации, и для входа)
         } else if (mode === 'login') {
-          handleLoginStep1();
+          let device = localStorage.getItem('sw_device');
+          if (!device) localStorage.setItem('sw_device', (device = crypto.randomUUID()));
+          fetch('/api/reset-password', { method: 'POST', body: JSON.stringify({ action: 'check', login: nickInput.value, device: device }) })
+            .then(function (r) { return r.json(); })
+            .catch(function () { return {}; })
+            .then(function (d) {
+              if (d.banned) setMessage('Sign-in to this account is blocked for you for 1 year.', 'error');
+              else handleLoginStep1();
+            });
         } else {
           handleRegisterStep1();
         }

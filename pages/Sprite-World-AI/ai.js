@@ -836,6 +836,40 @@
     });
     if (keepIfScrolledUp && !nearBottom) chatEl.scrollTop = prevTop;
     else scrollChatToBottom();
+    if (!translating) setTimeout(translateChat, 0);
+  }
+
+  // переклад відповідей ШІ після зміни мови (ваші повідомлення не чіпаємо)
+  let translating = false;
+  async function translateChat() {
+    const chat = getCurrentChat();
+    if (translating || !chat) return;
+    const lang = aiSettings.lang;
+    // довгі відповіді та файли з кодом не перекладаємо, щоб не обрізати
+    const todo = (chat.messages || []).filter(m => m.lang && m.lang !== lang && !m.error && typeof m.content === 'string' && m.content.length <= 4000 && !m.content.includes('```'));
+    if (!todo.length) return;
+    translating = true;
+    let failed = false;
+    for (const m of todo) {
+      m.tr = m.tr || { [m.lang]: m.content };
+      try {
+        if (!m.tr[lang]) m.tr[lang] = (await callTranslate(m.content, lang)).text;
+        if (!m.tr[lang]) throw new Error('empty');
+        m.content = m.tr[lang];
+        m.lang = lang;
+        chat.updated = Date.now();
+        saveChats();
+        if (getCurrentChat() === chat && !isGenerating) renderMessages(true);
+      } catch (_) { failed = true; break; }
+    }
+    translating = false;
+    if (!failed && (aiSettings.lang !== lang || getCurrentChat() !== chat)) translateChat();
+  }
+  async function callTranslate(text, lang) {
+    const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sw-email': UEMAIL, 'x-sw-pass': swUser.password || '' }, body: JSON.stringify({ action: 'translate', text, lang }) });
+    const d = await res.json();
+    if (!res.ok || d.error) throw new Error('translate');
+    return d;
   }
 
   function buildSystemPrompt(mode) {
@@ -1494,9 +1528,12 @@
 
     if (langSelect) {
       langSelect.addEventListener('change', () => {
+        chats.forEach(c => (c.messages || []).forEach(m => { if (m.role !== 'user' && !m.lang) m.lang = aiSettings.lang; }));
         aiSettings.lang = langSelect.value;
         if (!aiSettings.isCustomChatPrompt) aiSettings.chatPrompt = DEFAULT_CHAT_PROMPTS[aiSettings.lang];
         saveSettings();
+        saveChats();
+        translateChat();
       });
     }
 
