@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sprite World — сайт Minecraft-сервера</title>
+  <base href="/" />
+  <meta name="description" content="Sprite World (Спрайт Ворлд): сайт Minecraft-сервера. Апгрейдер, донат, вики, правила и профили игроков." />
+  <link rel="canonical" href="https://spriteworld.vercel.app/ru/" />
+  <link rel="alternate" hreflang="en" href="https://spriteworld.vercel.app/" />
+  <link rel="alternate" hreflang="uk" href="https://spriteworld.vercel.app/uk/" />
+  <link rel="alternate" hreflang="ru" href="https://spriteworld.vercel.app/ru/" />
+  <link rel="alternate" hreflang="x-default" href="https://spriteworld.vercel.app/" />
+  <link rel="icon" href="/logo.jpg" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Sprite World", "alternateName": ["SpriteWorld", "Спрайт Ворлд"], "url": "https://spriteworld.vercel.app/"}</script>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: #0d1017;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sw-topbar {
+      height: 58px;
+      background-color: #151821;
+      border-bottom: 1px solid #252b3b;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sw-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.4px;
+    }
+
+    .sw-brand-name { color: #a3e635; }
+
+    .sw-brand-badge {
+      object-fit: cover;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #ef4444, #facc15);
+      color: #141414;
+      font-weight: 900;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sw-topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sw-btn-auth {
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: linear-gradient(90deg, #facc15 0%, #fde047 50%, #eab308 100%);
+      color: #1c1406;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 800;
+      border: none;
+      cursor: pointer;
+    }
+
+    .sw-btn-auth:hover {
+      filter: brightness(1.06);
+    }
+
+    .sw-btn-logout {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background-color: #2b1d22;
+      color: #ff7b7b;
+      border: 1px solid #592b33;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .sw-btn-logout:hover {
+      background-color: #3d252d;
+    }
+
+    .sw-shell {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 265px 1fr;
+      min-height: calc(100vh - 58px);
+    }
+
+    .sw-sidebar {
+      background-color: #151821;
+      border-right: 1px solid #252b3b;
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .sw-nav-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #94a3b8;
+      font-weight: bold;
+      padding: 0 8px 8px;
+    }
+
+    .sw-nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sw-nav-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: #e2e8f0;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: bold;
+      background-color: #10131b;
+      border: 1px solid #23293a;
+    }
+
+    .sw-nav-link:hover {
+      background-color: #1c2231;
+      border-color: #384463;
+    }
+
+    .sw-nav-link.active {
+      border-color: #facc15;
+      color: #fde047;
+    }
+
+    .sw-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 6px;
+      line-height: 1.2;
+    }
+
+    .badge-ready {
+      color: #4ade80;
+      background-color: rgba(74, 222, 128, 0.12);
+      border: 1px solid rgba(74, 222, 128, 0.35);
+    }
+
+    .badge-test {
+      color: #38bdf8;
+      background-color: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .badge-soon {
+      color: #f87171;
+      background-color: rgba(248, 113, 113, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+    }
+
+    .sw-profile-box {
+      background-color: #10131b;
+      border: 1px solid #2a3246;
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sw-profile-header {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #facc15;
+      font-weight: 800;
+    }
+
+    .sw-profile-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 12px;
+    }
+
+    .sw-profile-label {
+      color: #94a3b8;
+      font-size: 11px;
+    }
+
+    .sw-profile-value {
+      color: #ffffff;
+      font-weight: bold;
+      word-break: break-all;
+    }
+
+    .sw-pass-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sw-eye-btn {
+      background-color: #1a2030;
+      color: #e2e8f0;
+      border: 1px solid #35415e;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 12px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .sw-eye-btn:hover {
+      background-color: #252d42;
+    }
+
+    .sw-main {
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 20px;
+    }
+
+    .sw-center-hero {
+      width: 100%;
+      max-width: 820px;
+      background-color: #151821;
+      border: 1px solid #252b3b;
+      border-radius: 14px;
+      padding: 26px 24px;
+      text-align: center;
+    }
+
+    .sw-center-hero h1 {
+      font-size: 28px;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .sw-center-hero p {
+      color: #94a3b8;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .sw-cards-grid {
+      width: 100%;
+      max-width: 820px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .sw-feature-card {
+      background-color: #151821;
+      border: 1px solid #2a3246;
+      border-radius: 12px;
+      padding: 20px;
+      color: #ffffff;
+      text-decoration: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sw-feature-card:hover {
+      border-color: #facc15;
+      background-color: #181d29;
+    }
+
+    .sw-feature-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sw-feature-title {
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .sw-feature-desc {
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 820px) {
+      .sw-shell {
+        grid-template-columns: 1fr;
+      }
+
+      .sw-sidebar {
+        border-right: none;
+        border-bottom: 1px solid #252b3b;
+      }
+
+      .sw-cards-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <link rel="icon" href="logo.jpg" />
+</head>
+<body>
+  <header class="sw-topbar">
+    <div class="sw-brand">
+      <img class="sw-brand-badge" src="logo.jpg" alt="Sprite World" />
+      <span class="sw-brand-name">Sprite World</span>
+    </div>
+
+    <div class="sw-topbar-right">
+      <a id="topAuthBtn" href="auth/auth.html" class="sw-btn-auth">Войти / Регистрация</a>
+      <button type="button" id="topLogoutBtn" class="sw-btn-logout" style="display: none;">Logout</button>
+    </div>
+  </header>
+
+  <div class="sw-shell">
+    <aside class="sw-sidebar">
+      <div>
+        <div class="sw-nav-title">Pages</div>
+        <nav class="sw-nav-list">
+          <a href="ru/" class="sw-nav-link active">
+            <span>Home</span>
+            <span class="sw-badge badge-test">Test</span>
+          </a>
+          <a href="pages/Sprite-World-AI/ai.html" class="sw-nav-link">
+            <span>Sprite World AI</span>
+            <span class="sw-badge badge-test">Test</span>
+          </a>
+          <a href="pages/upgrader/upgrader.html" class="sw-nav-link">
+            <span>Upgrader</span>
+            <span class="sw-badge badge-test">Test</span>
+          </a>
+          <a href="pages/donate.html" class="sw-nav-link">
+            <span>Donate</span>
+            <span class="sw-badge badge-soon">Soon</span>
+          </a>
+          <a href="pages/wiki.html" class="sw-nav-link">
+            <span>Wiki</span>
+            <span class="sw-badge badge-soon">Soon</span>
+          </a>
+          <a href="pages/rules.html" class="sw-nav-link">
+            <span>Rules</span>
+            <span class="sw-badge badge-soon">Soon</span>
+          </a>
+          <a href="pages/profile/profile.html" class="sw-nav-link">
+            <span>Profile</span>
+            <span class="sw-badge badge-test">Test</span>
+          </a>
+          <a href="pages/inventory/inventory.html" class="sw-nav-link">
+            <span>Inventory</span>
+            <span class="sw-badge badge-test">Test</span>
+          </a>
+        </nav>
+      </div>
+
+      <div id="sidebarProfileBox" class="sw-profile-box">
+        <div class="sw-profile-header">Profile</div>
+        <div class="sw-profile-row">
+          <span class="sw-profile-label">Name</span>
+          <span id="profileName" class="sw-profile-value">Guest</span>
+        </div>
+        <div class="sw-profile-row">
+          <span class="sw-profile-label">Email</span>
+          <div class="sw-pass-line">
+            <span id="profileEmail" class="sw-profile-value">—</span>
+            <button type="button" id="toggleEmailEyeBtn" class="sw-eye-btn" title="Show / Hide email" style="display: none;">👁</button>
+          </div>
+        </div>
+        <div class="sw-profile-row">
+          <span class="sw-profile-label">Password</span>
+          <div class="sw-pass-line">
+            <span id="profilePassword" class="sw-profile-value">—</span>
+            <button type="button" id="togglePassEyeBtn" class="sw-eye-btn" title="Show / Hide password" style="display: none;">👁</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="sw-main">
+      <section class="sw-center-hero">
+        <h1>Sprite World</h1>
+        <p>Главная страница Minecraft-сервера Sprite World. Выберите раздел ниже или в меню.</p>
+        <div id="swWalletMount"></div>
+      </section>
+
+      <section class="sw-cards-grid">
+        <a href="pages/Sprite-World-AI/ai.html" class="sw-feature-card">
+          <div class="sw-feature-top">
+            <span class="sw-feature-title">Sprite World AI</span>
+            <span class="sw-badge badge-test">Test</span>
+          </div>
+          <p class="sw-feature-desc">
+            ИИ-чат: код, идеи, голосовой ввод, загрузка файлов. Сохраняется в аккаунте.
+          </p>
+        </a>
+
+        <a href="pages/upgrader/upgrader.html" class="sw-feature-card">
+          <div class="sw-feature-top">
+            <span class="sw-feature-title">Upgrader</span>
+            <span class="sw-badge badge-test">Test</span>
+          </div>
+          <p class="sw-feature-desc">
+            Крутите колесо с 6-секундной анимацией и своими шансами.
+          </p>
+        </a>
+
+        <a href="pages/donate.html" class="sw-feature-card">
+          <div class="sw-feature-top">
+            <span class="sw-feature-title">Donate</span>
+            <span class="sw-badge badge-soon">Soon</span>
+          </div>
+          <p class="sw-feature-desc">
+            Ранги, привилегии и их длительность в Sprite World.
+          </p>
+        </a>
+
+        <a href="pages/rules.html" class="sw-feature-card">
+          <div class="sw-feature-top">
+            <span class="sw-feature-title">Rules</span>
+            <span class="sw-badge badge-soon">Soon</span>
+          </div>
+          <p class="sw-feature-desc">
+            Правила сервера, честной игры и аккаунтов.
+          </p>
+        </a>
+
+        <a href="pages/wiki.html" class="sw-feature-card">
+          <div class="sw-feature-top">
+            <span class="sw-feature-title">Wiki</span>
+            <span class="sw-badge badge-soon">Soon</span>
+          </div>
+          <p class="sw-feature-desc">
+            Гайды, механики и документация сервера.
+          </p>
+        </a>
+
+        <a href="pages/inventory/inventory.html" class="sw-feature-card">
+          <div class="sw-feature-top">
+            <span class="sw-feature-title">Inventory</span>
+            <span class="sw-badge badge-test">Test</span>
+          </div>
+          <p class="sw-feature-desc">
+            Ваши ранги из апгрейдера: продайте или выведите их.
+          </p>
+        </a>
+      </section>
+      <footer style="margin-top:32px;padding:16px 0;text-align:center;font-size:13px;opacity:.75;"><div style="margin-bottom:8px;"><a href="/" style="color:inherit;">English</a> · <a href="/uk/" style="color:inherit;">Українська</a> · <a href="/ru/" style="color:inherit;">Русский</a></div><a href="pages/privacy.html" style="color:inherit;">Политика конфиденциальности</a> &nbsp;·&nbsp; <a href="pages/terms.html" style="color:inherit;">Условия использования</a></footer>
+    </main>
+  </div>
+
+  <script src="db/sw-db.js"></script>
+  <script src="site-extras.js"></script>
+  <script src="wallet.js"></script>
+  <script>
+    (function () {
+      const user = window.SW_DB && typeof window.SW_DB.getCurrentUser === 'function'
+        ? window.SW_DB.getCurrentUser()
+        : null;
+
+      const sideName = document.getElementById('profileName');
+      const sideEmail = document.getElementById('profileEmail');
+      const sidePass = document.getElementById('profilePassword');
+      const passEyeBtn = document.getElementById('togglePassEyeBtn');
+      const eyeBtn = document.getElementById('toggleEmailEyeBtn');
+      const authBtn = document.getElementById('topAuthBtn');
+      const logoutBtn = document.getElementById('topLogoutBtn');
+
+      if (!user) {
+        if (authBtn) authBtn.style.display = 'inline-block';
+        if (logoutBtn) logoutBtn.style.display = 'none';
+        return;
+      }
+
+      const nameText = user.name || 'Guest';
+      const emailText = user.email || '—';
+      const maskedEmail = '•'.repeat(12);
+
+      if (sideName) sideName.textContent = nameText;
+      if (sideEmail) sideEmail.textContent = maskedEmail;
+      const passText = user.password || '—';
+      const maskedPass = '•'.repeat(12);
+      if (sidePass) sidePass.textContent = maskedPass;
+      let passVisible = false;
+      if (passEyeBtn && sidePass) {
+        passEyeBtn.style.display = 'inline-block';
+        passEyeBtn.addEventListener('click', function () {
+          passVisible = !passVisible;
+          sidePass.textContent = passVisible ? passText : maskedPass;
+          passEyeBtn.textContent = passVisible ? '🙈' : '👁';
+        });
+      }
+
+      let visible = false;
+      if (eyeBtn && sideEmail) {
+        eyeBtn.style.display = 'inline-block';
+        eyeBtn.addEventListener('click', function () {
+          visible = !visible;
+          sideEmail.textContent = visible ? emailText : maskedEmail;
+          eyeBtn.textContent = visible ? '🙈' : '👁';
+        });
+      }
+
+      if (authBtn) authBtn.style.display = 'none';
+      if (logoutBtn) {
+        logoutBtn.style.display = 'inline-block';
+        logoutBtn.addEventListener('click', function () {
+          window.SW_DB.logoutUser();
+          location.reload();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -387,7 +387,7 @@
 
   // Публичный поиск — только на Home и Profile (в админке свой поиск, на остальных вкладках поиска нет)
   const lastSeg = (location.pathname.split('/').pop() || '').toLowerCase();
-  if (['', 'index', 'index.html', 'profile', 'profile.html'].indexOf(lastSeg) !== -1) mountSearch();
+  if (['', 'uk', 'ru', 'index', 'index.html', 'profile', 'profile.html'].indexOf(lastSeg) !== -1) mountSearch();
   window.SW_mountSearch = mountSearch;
   mountBurger();
   mountAdminLink();
