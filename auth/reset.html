@@ -5,60 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Reset password</title>
   <link rel="stylesheet" href="auth.css">
-  <style>
-    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1120;color:#e2e8f0;font-family:sans-serif}
-    form{width:min(320px,90vw);display:flex;flex-direction:column;gap:12px}
-    input,button{padding:12px;border-radius:8px;border:1px solid #334155;font-size:15px}
-    button{background:#2563eb;color:#fff;cursor:pointer}
-    a{color:#60a5fa}
-  </style>
+  <link rel="stylesheet" href="reset.css">
 </head>
 <body>
   <form id="f">
-    <h2>Reset password</h2>
+    <h2 id="title">Reset password</h2>
+    <p id="hint" hidden></p>
     <input id="a" required>
     <input id="b" type="password" placeholder="Repeat new password" hidden>
     <button id="btn"></button>
     <p id="msg" style="text-align:center"></p>
     <a href="auth.html">Back to Sign In</a>
   </form>
-  <script>
-    const $ = (id) => document.getElementById(id);
-    const token = location.hash.slice(1);
-    if (token) {
-      Object.assign($('a'), { type: 'password', placeholder: 'New password' });
-      $('b').hidden = false; $('b').required = true; $('btn').textContent = 'Save password';
-    } else {
-      Object.assign($('a'), { type: 'text', placeholder: 'Nickname or email', required: true });
-      $('btn').textContent = 'Send link';
-    }
-    $('f').onsubmit = async (e) => {
-      e.preventDefault();
-      if (token && $('a').value !== $('b').value) { $('msg').textContent = 'Passwords do not match.'; return; }
-      $('btn').disabled = true;
-      try {
-        const r = await fetch('/api/reset-password', {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(token ? { action: 'reset', token, password: $('a').value } : { action: 'request', login: $('a').value.trim() })
-        });
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.error);
-        if (token) {
-          // обновляем пароль и в этом браузере
-          const users = JSON.parse(localStorage.getItem('sw_db_users_v1') || '[]');
-          users.forEach((u) => { if (String(u.email).toLowerCase() === d.email) u.password = $('a').value; });
-          localStorage.setItem('sw_db_users_v1', JSON.stringify(users));
-          history.replaceState(null, '', location.pathname);
-          $('msg').textContent = 'Password changed. You can sign in.';
-        } else {
-          $('msg').textContent = 'A confirmation email was sent to ' + (d.sentTo || 'the email of this account') + '. The link expires in 30 minutes. Check Spam.';
-          $('btn').disabled = false;
-        }
-      } catch (err) {
-        $('msg').textContent = err.message || 'Error. Try again later.';
-        $('btn').disabled = false;
-      }
-    };
-  </script>
+
+  <div id="modal" class="backdrop" hidden>
+    <div class="card" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+      <h3 id="mtitle">Check your email</h3>
+      <p>A confirmation email was sent to <b id="sentTo"></b>. The link expires in 30 minutes. Check Spam.</p>
+      <p>Open the link (you can use your phone) and enter this code:</p>
+      <div id="code" class="code"></div>
+      <p>Waiting for confirmation… Keep this window open.</p>
+      <button type="button" id="close">Cancel</button>
+    </div>
+  </div>
+
+  <script src="reset.js"></script>
 </body>
 </html>

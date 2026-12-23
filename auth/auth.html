@@ -723,7 +723,7 @@
       function switchMode(nextMode) {
         mode = nextMode;
         setMessage('', '');
-        document.getElementById('forgotRow').classList.toggle('hidden', mode !== 'login');
+        document.getElementById('forgotRow').style.display = mode === 'login' ? '' : 'none';
         if (mode === 'login') {
           tabLogin.classList.add('active');
           tabRegister.classList.remove('active');

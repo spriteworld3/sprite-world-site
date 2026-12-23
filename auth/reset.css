@@ -1,0 +1,11 @@
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1120;color:#e2e8f0;font-family:sans-serif}
+form{width:min(320px,90vw);display:flex;flex-direction:column;gap:12px}
+input,button{padding:12px;border-radius:8px;border:1px solid #334155;font-size:15px}
+button{background:#2563eb;color:#fff;cursor:pointer}
+button:disabled{opacity:.6;cursor:default}
+a{color:#60a5fa}
+[hidden]{display:none !important}
+.backdrop{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+.card{width:100%;max-width:360px;background:#151821;border:1px solid #2a3246;border-radius:14px;padding:24px;text-align:center;display:flex;flex-direction:column;gap:12px;box-shadow:0 14px 36px rgba(0,0,0,.55)}
+.card p{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.code{font-size:36px;font-weight:800;letter-spacing:10px;color:#facc15}

@@ -52,39 +52,77 @@ module.exports = wrapWeb(async (req) => {
     const exists = byNick ? emails.length : (await findAccounts(store, login)).length;
     if (!exists) return json(404, { error: "Account not found." });
 
+    // rid знає лише пристрій, що просив скидання; code він показує на екрані
+    const rid = crypto.randomBytes(32).toString("base64url");
+    const code = String(crypto.randomInt(1000, 10000));
+    const exp = Date.now() + TTL;
+    await resets.setJSON("r_" + hash(rid), { exp });
+
+    const sent = [];
+    let throttled = false;
     for (const email of emails) {
-      const last = await resets.get("c_" + email);
       const found = await findAccounts(store, email);
-      if (found.length && !(last && Date.now() - last.at < 60000)) {
-        await resets.setJSON("c_" + email, { at: Date.now() });
-        const token = crypto.randomBytes(32).toString("base64url");
-        await resets.setJSON("t_" + hash(token), { email, exp: Date.now() + TTL });
-        const link = `${site}/auth/reset.html#${token}`;
-        const r = await fetch("https://api.brevo.com/v3/smtp/email", {
-          method: "POST",
-          headers: { "api-key": process.env.BREVO_RESET_API_KEY || process.env.BREVO_API_KEY, "content-type": "application/json" },
-          body: JSON.stringify({
-            sender: { name: "Sprite World Support", email: "spriteworld3@gmail.com" },
-            to: [{ email }],
-            // письмо берётся только из шаблона Brevo
-            templateId: Number(process.env.BREVO_RESET_TEMPLATE_ID) || 4,
-            params: { LINK: link, NAME: found[0].name },
-          }),
-        });
-        if (!r.ok) console.error("Brevo error", r.status);
-      }
+      if (!found.length) continue;
+      const last = await resets.get("c_" + email);
+      if (last && Date.now() - last.at < 60000) { throttled = true; continue; }
+      await resets.setJSON("c_" + email, { at: Date.now() });
+      const token = crypto.randomBytes(32).toString("base64url");
+      await resets.setJSON("t_" + hash(token), { email, exp, rid: hash(rid), code });
+      const link = `${site}/auth/reset.html#${token}`;
+      const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "api-key": process.env.BREVO_RESET_API_KEY || process.env.BREVO_API_KEY, "content-type": "application/json" },
+        body: JSON.stringify({
+          sender: { name: "Sprite World Support", email: "spriteworld3@gmail.com" },
+          to: [{ email }],
+          // письмо берётся только из шаблона Brevo
+          templateId: Number(process.env.BREVO_RESET_TEMPLATE_ID) || 4,
+          params: { LINK: link, NAME: found[0].name },
+        }),
+      });
+      if (r.ok) sent.push(email);
+      else console.error("Brevo error", r.status);
     }
-    // пошту, знайдену за ніком, гравцю не показуємо
-    return json(200, { ok: true, sentTo: byNick ? null : mask(login) });
+    if (!sent.length) {
+      return throttled
+        ? json(429, { error: "An email was just sent. Wait 1 minute and try again." })
+        : json(502, { error: "Could not send the email. Try again later." });
+    }
+    // пошту показуємо тільки замаскованою
+    return json(200, { ok: true, rid, code, sentTo: sent.map(mask).join(", ") });
+  }
+
+  // пристрій, що чекає, питає: чи вже натиснули Confirm
+  if (body.action === "status") {
+    const r = await resets.get("r_" + hash(String(body.rid || "")));
+    if (!r || Date.now() > r.exp) return json(200, { status: "expired" });
+    return json(200, { status: r.done ? "done" : r.tokenKey ? "confirmed" : "waiting" });
+  }
+
+  // Confirm з листа (наприклад, з телефону)
+  if (body.action === "approve") {
+    const key = "t_" + hash(String(body.token || ""));
+    const t = await resets.get(key);
+    if (!t || Date.now() > t.exp) return json(400, { error: "The link is invalid or expired. Request a new one." });
+    if (!t.rid || String(body.code || "") !== t.code) {
+      return json(400, { error: "Wrong code. Enter the code shown on the device where you asked for the reset." });
+    }
+    const r = await resets.get("r_" + t.rid);
+    if (!r || r.done) return json(400, { error: "This request is no longer active." });
+    await resets.setJSON("r_" + t.rid, { exp: r.exp, tokenKey: key });
+    return json(200, { ok: true });
   }
 
   if (body.action === "reset") {
     const password = String(body.password || "");
     if (!PASS_RE.test(password)) return json(400, { error: "Password: 4-64 English characters." });
-    const key = "t_" + hash(String(body.token || ""));
-    const t = await resets.get(key);
-    if (!t || Date.now() > t.exp) return json(400, { error: "The link is invalid or expired. Request a new one." });
+    // пароль міняє тільки пристрій, чий запит підтвердили з листа
+    const r = await resets.get("r_" + hash(String(body.rid || "")));
+    const key = r && r.tokenKey;
+    const t = key && (await resets.get(key));
+    if (!t || Date.now() > t.exp) return json(400, { error: "The request expired. Send a new link." });
     await resets.delete(key);
+    if (t.rid) await resets.setJSON("r_" + t.rid, { exp: t.exp, done: true });
     for (const a of await findAccounts(store, t.email)) {
       a.password = sealPass(password);
       a.override = { ...a.override, password: a.password };
