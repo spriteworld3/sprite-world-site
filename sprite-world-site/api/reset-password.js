@@ -116,11 +116,11 @@ module.exports = wrapWeb(async (req) => {
   if (body.action === "reset") {
     const password = String(body.password || "");
     if (!PASS_RE.test(password)) return json(400, { error: "Password: 4-64 English characters." });
-    // або посилання з листа (token), або пристрій, чий запит підтвердили (rid)
-    const r = body.rid ? await resets.get("r_" + hash(String(body.rid))) : null;
-    const key = body.rid ? r && r.tokenKey : "t_" + hash(String(body.token || ""));
+    // пароль міняє тільки пристрій, чий запит підтвердили з листа
+    const r = await resets.get("r_" + hash(String(body.rid || "")));
+    const key = r && r.tokenKey;
     const t = key && (await resets.get(key));
-    if (!t || Date.now() > t.exp) return json(400, { error: "The link is invalid or expired. Request a new one." });
+    if (!t || Date.now() > t.exp) return json(400, { error: "The request expired. Send a new link." });
     await resets.delete(key);
     if (t.rid) await resets.setJSON("r_" + t.rid, { exp: t.exp, done: true });
     for (const a of await findAccounts(store, t.email)) {

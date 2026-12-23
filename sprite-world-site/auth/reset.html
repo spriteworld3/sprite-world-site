@@ -27,7 +27,6 @@
     <input id="b" type="password" placeholder="Repeat new password" hidden>
     <button id="btn"></button>
     <p id="msg" style="text-align:center"></p>
-    <a id="here" href="#" hidden>Set the new password on this device instead</a>
     <a href="auth.html">Back to Sign In</a>
   </form>
 
@@ -55,7 +54,6 @@
       step = next;
       $('msg').textContent = '';
       $('btn').disabled = false;
-      $('here').hidden = next !== 'approve';
       $('hint').hidden = next !== 'approve';
       $('b').hidden = next !== 'password';
       $('b').required = next === 'password';
@@ -122,7 +120,6 @@
     }
 
     $('close').onclick = () => { stopWaiting(); $('btn').disabled = false; };
-    $('here').onclick = (e) => { e.preventDefault(); setStep('password'); };
     // посилання з листа відкрили в цій самій вкладці
     window.addEventListener('hashchange', () => location.reload());
 
@@ -137,10 +134,10 @@
           wait(await api({ action: 'request', login: value.trim() }));
         } else if (step === 'approve') {
           await api({ action: 'approve', token, code: value.trim() });
-          $('a').hidden = $('btn').hidden = $('here').hidden = $('hint').hidden = true;
+          $('a').hidden = $('btn').hidden = $('hint').hidden = true;
           $('msg').textContent = 'Confirmed! Go back to the device where you asked for the reset and enter your new password there.';
         } else {
-          const d = await api(rid ? { action: 'reset', rid, password: value } : { action: 'reset', token, password: value });
+          const d = await api({ action: 'reset', rid, password: value });
           // обновляем пароль и в этом браузере
           const users = JSON.parse(localStorage.getItem('sw_db_users_v1') || '[]');
           users.forEach((u) => { if (String(u.email).toLowerCase() === d.email) u.password = value; });
