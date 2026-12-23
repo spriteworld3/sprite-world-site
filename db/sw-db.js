@@ -276,6 +276,14 @@
     return { ok: true, user: found };
   }
 
+  // Вход после проверки почты на сервере (GitHub)
+  function loginVerified(email) {
+    const found = readUsers().find((u) => String(u.email || '').toLowerCase() === email);
+    if (!found) return { ok: false, error: 'Account not found.' };
+    setSessionId(found.id);
+    return { ok: true, user: found };
+  }
+
   function logoutUser() {
     setSessionId(null);
   }
@@ -794,6 +802,7 @@
     deleteOwnAccount,
     isAdminEmail,
     resetAdminOnce,
+    loginVerified,
     loginAdminVerified,
     hasAccountWithEmail,
     provisionOwner,

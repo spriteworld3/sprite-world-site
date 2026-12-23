@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reset password</title>
+  <link rel="stylesheet" href="auth.css">
+  <style>
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1120;color:#e2e8f0;font-family:sans-serif}
+    form{width:min(320px,90vw);display:flex;flex-direction:column;gap:12px}
+    input,button{padding:12px;border-radius:8px;border:1px solid #334155;font-size:15px}
+    button{background:#2563eb;color:#fff;cursor:pointer}
+    a{color:#60a5fa}
+  </style>
+</head>
+<body>
+  <form id="f">
+    <h2>Reset password</h2>
+    <input id="a" required>
+    <input id="b" type="password" placeholder="Repeat new password" hidden>
+    <button id="btn"></button>
+    <p id="msg" style="text-align:center"></p>
+    <a href="auth.html">Back to Sign In</a>
+  </form>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const token = location.hash.slice(1);
+    if (token) {
+      Object.assign($('a'), { type: 'password', placeholder: 'New password' });
+      $('b').hidden = false; $('b').required = true; $('btn').textContent = 'Save password';
+    } else {
+      Object.assign($('a'), { type: 'email', placeholder: 'example@gmail.com' });
+      $('btn').textContent = 'Send link';
+    }
+    $('f').onsubmit = async (e) => {
+      e.preventDefault();
+      if (token && $('a').value !== $('b').value) { $('msg').textContent = 'Passwords do not match.'; return; }
+      $('btn').disabled = true;
+      try {
+        const r = await fetch('/api/reset-password', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(token ? { action: 'reset', token, password: $('a').value } : { action: 'request', email: $('a').value })
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error);
+        if (token) {
+          // обновляем пароль и в этом браузере
+          const users = JSON.parse(localStorage.getItem('sw_db_users_v1') || '[]');
+          users.forEach((u) => { if (String(u.email).toLowerCase() === d.email) u.password = $('a').value; });
+          localStorage.setItem('sw_db_users_v1', JSON.stringify(users));
+          history.replaceState(null, '', location.pathname);
+          $('msg').textContent = 'Password changed. You can sign in.';
+        } else {
+          const [name, domain] = $('a').value.trim().toLowerCase().split('@');
+          const masked = (name.length > 5 ? name.slice(0, 3) + '.......' + name.slice(-2) : name.slice(0, 1) + '.......') + '@' + domain;
+          $('msg').textContent = 'If this account exists, a confirmation email was sent to ' + masked + '. It expires in 30 minutes. Check Spam.';
+        }
+      } catch (err) {
+        $('msg').textContent = err.message || 'Error. Try again later.';
+        $('btn').disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>
