@@ -29,7 +29,7 @@
       Object.assign($('a'), { type: 'password', placeholder: 'New password' });
       $('b').hidden = false; $('b').required = true; $('btn').textContent = 'Save password';
     } else {
-      Object.assign($('a'), { type: 'email', placeholder: 'example@gmail.com' });
+      Object.assign($('a'), { type: 'text', placeholder: 'Nickname or email', required: true });
       $('btn').textContent = 'Send link';
     }
     $('f').onsubmit = async (e) => {
@@ -39,7 +39,7 @@
       try {
         const r = await fetch('/api/reset-password', {
           method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(token ? { action: 'reset', token, password: $('a').value } : { action: 'request', email: $('a').value })
+          body: JSON.stringify(token ? { action: 'reset', token, password: $('a').value } : { action: 'request', login: $('a').value.trim() })
         });
         const d = await r.json();
         if (!r.ok) throw new Error(d.error);
@@ -51,9 +51,8 @@
           history.replaceState(null, '', location.pathname);
           $('msg').textContent = 'Password changed. You can sign in.';
         } else {
-          const [name, domain] = $('a').value.trim().toLowerCase().split('@');
-          const masked = (name.length > 5 ? name.slice(0, 3) + '.......' + name.slice(-2) : name.slice(0, 1) + '.......') + '@' + domain;
-          $('msg').textContent = 'If this account exists, a confirmation email was sent to ' + masked + '. It expires in 30 minutes. Check Spam.';
+          $('msg').textContent = 'A confirmation email was sent to ' + (d.sentTo || 'the email of this account') + '. The link expires in 30 minutes. Check Spam.';
+          $('btn').disabled = false;
         }
       } catch (err) {
         $('msg').textContent = err.message || 'Error. Try again later.';

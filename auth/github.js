@@ -5,7 +5,14 @@
   btn.type = 'button';
   btn.className = google.className;
   btn.style.marginTop = '10px';
-  btn.textContent = 'Continue with GitHub';
+  const icon = document.createElement('img');
+  icon.src = 'https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/github.svg';
+  icon.alt = '';
+  icon.width = icon.height = 22;
+  icon.style.filter = 'invert(1)'; // белый значок на тёмной кнопке
+  const label = document.createElement('span');
+  label.textContent = 'Continue with GitHub';
+  btn.append(icon, label);
   btn.onclick = () => { location.href = '/api/github-auth'; };
   google.after(btn);
 
@@ -28,7 +35,7 @@
     if (!res.ok) {
       let nick = String(name).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16);
       if (nick.length < 3) nick = 'Player';
-      while (window.SW_DB.isNickTaken(nick)) nick = nick.slice(0, 16) + Math.floor(100 + Math.random() * 900);
+      while (window.SW_DB.isNickTaken(nick) || await window.SW_DB.isNickTakenServer(nick, email)) nick = nick.slice(0, 16) + Math.floor(100 + Math.random() * 900);
       // случайный пароль, который нельзя угадать
       const pass = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
       res = window.SW_DB.registerUser({ name: nick, email, password: pass });

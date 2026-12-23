@@ -628,6 +628,16 @@
     });
   }
 
+  // Чи зайнятий нік на сервері (якщо сервер недоступний, лишається локальна перевірка)
+  function isNickTakenServer(nick, email) {
+    if (!canUseServer()) return Promise.resolve(false);
+    return fetch(SEARCH_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ taken: nick, email: email || '' })
+    }).then((r) => r.json()).then((d) => !!d.taken).catch(() => false);
+  }
+
   // Удаление своего аккаунта: нужно ввести свой ник и пароль
   function deleteOwnAccount({ name, password }) {
     const id = getSessionId();
@@ -667,9 +677,9 @@
       const pub = toPublicProfile(u);
       const wr = getWinRate(u);
       const w = normalizeWallet(u.wallet);
-      // Пароль и почта отдаются только владельцу (requireAdmin выше)
+      // Почта отдаётся только владельцу (requireAdmin выше)
       return Object.assign(
-        { id: u.id, email: u.email || '', password: String(u.password || ''), winRate: wr.text, remote: !localIds[u.id],
+        { id: u.id, email: u.email || '', winRate: wr.text, remote: !localIds[u.id],
           balanceUsd: w.usd, balanceCurrency: w.currency, balanceAmount: walletAmount(w),
           balanceText: formatMoney(walletAmount(w), w.currency) },
         pub
@@ -799,6 +809,7 @@
     isAdmin,
     searchPlayers,
     searchPlayersAll,
+    isNickTakenServer,
     deleteOwnAccount,
     isAdminEmail,
     resetAdminOnce,

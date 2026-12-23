@@ -1,7 +1,7 @@
 // Список усіх акаунтів та дії адміна. Потрібен підписаний адмін-токен,
 // який видає verify-code.js після підтвердження коду на пошті адміна.
 const crypto = require("node:crypto");
-const { getStore, wrapWeb } = require("./_lib");
+const { getStore, wrapWeb, sealPass } = require("./_lib");
 
 const ADMIN_EMAILS = [
   "kocuramikola2013@gmail.com",
@@ -57,7 +57,10 @@ const handler = async (req) => {
   if (body.action === "list") {
     const { blobs } = await store.list({ prefix: "u_" });
     const all = await store.getMany(blobs.map((b) => b.key));
-    const users = all.filter((r) => r && !r.deleted && r.id);
+    // паролі в адмінку не віддаються взагалі
+    const users = all
+      .filter((r) => r && !r.deleted && r.id)
+      .map(({ password, override, ...r }) => r);
     return json(200, { ok: true, users });
   }
 
@@ -81,7 +84,7 @@ const handler = async (req) => {
     }
     if (body.password !== undefined) {
       if (!PASS_RE.test(String(body.password))) return json(400, { error: "Bad password" });
-      override.password = String(body.password);
+      override.password = sealPass(body.password);
       cur.password = override.password;
     }
     cur.override = override;

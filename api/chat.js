@@ -1,6 +1,6 @@
 // Безкоштовний ШІ: Groq + OpenRouter(:free) + Cloudflare, ліміти на акаунт, картинки.
 const crypto = require("node:crypto");
-const { getStore, wrapWeb } = require("./_lib");
+const { getStore, wrapWeb, openPass } = require("./_lib");
 
 const DAY = 864e5;
 // повідомлення та ігри скидаються разом кожні 2 години, картинки — раз на добу
@@ -221,7 +221,7 @@ async function auth(req) {
   const idx = await accounts.get("e_" + email);
   for (const id of (idx?.ids || []).slice(0, 20)) {
     const a = await accounts.get("u_" + id);
-    const p = Buffer.from(String(a?.password || ""));
+    const p = Buffer.from(openPass(a?.password));
     if (a && !a.deleted && p.length === pass.length && crypto.timingSafeEqual(p, pass)) return email;
   }
   return null;

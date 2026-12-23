@@ -179,11 +179,13 @@
   }
 
   if (nickForm && newNickInput) {
-    nickForm.addEventListener('submit', function (e) {
+    nickForm.addEventListener('submit', async function (e) {
       e.preventDefault();
       if (!window.SW_DB || typeof window.SW_DB.updateUserNickname !== 'function') return;
 
-      const res = window.SW_DB.updateUserNickname(newNickInput.value);
+      const me = window.SW_DB.getCurrentUser();
+      const taken = await window.SW_DB.isNickTakenServer(newNickInput.value.trim(), me && me.email);
+      const res = taken ? { ok: false, error: 'This nickname is already taken.' } : window.SW_DB.updateUserNickname(newNickInput.value);
       if (!res.ok) {
         if (nickMsg) {
           nickMsg.textContent = res.error;

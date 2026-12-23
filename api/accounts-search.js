@@ -34,6 +34,17 @@ const handler = async (req) => {
     return json(400, { error: "Bad JSON" });
   }
 
+  // чи зайнятий нік іншим гравцем (пошта в відповідь не потрапляє)
+  if (body.taken) {
+    const nick = String(body.taken).trim().toLowerCase();
+    const mine = String(body.email || "").trim().toLowerCase();
+    const db = getStore({ name: "accounts" });
+    const { blobs } = await db.list({ prefix: "u_" });
+    const users = await db.getMany(blobs.map((b) => b.key));
+    const taken = users.some((u) => u && !u.deleted && String(u.name).toLowerCase() === nick && u.email !== mine);
+    return json(200, { ok: true, taken });
+  }
+
   const q = String(body.q || "").trim().toLowerCase().slice(0, 20);
   if (!q || !/^[a-z0-9_-]+$/.test(q)) return json(200, { ok: true, players: [] });
 

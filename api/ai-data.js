@@ -2,7 +2,7 @@
 // щоб вони були однакові на всіх пристроях. Доступ — за id акаунта + паролем
 // (акаунти потрапляють у сховище "accounts" через accounts-sync).
 const crypto = require("node:crypto");
-const { getStore, wrapWeb } = require("./_lib");
+const { getStore, wrapWeb, openPass } = require("./_lib");
 
 const MAX_BYTES = 4000000;
 
@@ -34,7 +34,7 @@ async function verifyByEmail(accounts, email, password) {
     const acc = await accounts.get("u_" + id, { type: "json" });
     if (!acc || acc.deleted) continue;
     found = true;
-    if (safeEqual(acc.password || "", password || "")) return { ok: true, email: em };
+    if (safeEqual(openPass(acc.password), password || "")) return { ok: true, email: em };
   }
   return found ? { status: 401, error: "Wrong password" } : { status: 404, error: "Account not found yet" };
 }

@@ -128,4 +128,31 @@ function getStore({ name }) {
   };
 }
 
-module.exports = { readBody, wrap, wrapWeb, getStore };
+// Паролі в базі зберігаються зашифрованими (AES-256-GCM). Ключ — змінна SW_PASS_KEY у Vercel.
+// Не змінюйте й не губіть ключ: без нього збережені паролі не прочитати.
+const crypto = require("node:crypto");
+const passKey = () => process.env.SW_PASS_KEY && crypto.createHash("sha256").update(process.env.SW_PASS_KEY).digest();
+
+function sealPass(plain) {
+  const key = passKey();
+  if (!key) return String(plain);
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const data = Buffer.concat([c.update(String(plain), "utf8"), c.final()]);
+  return "enc1:" + Buffer.concat([iv, c.getAuthTag(), data]).toString("base64");
+}
+
+function openPass(stored) {
+  const s = String(stored || "");
+  // старі записи без шифрування
+  if (!s.startsWith("enc1:")) return s;
+  const key = passKey();
+  const b = Buffer.from(s.slice(5), "base64");
+  if (b.length < 32) return s; // це не шифр, а старий пароль, схожий на нього
+  if (!key) throw new Error("SW_PASS_KEY is not configured");
+  const d = crypto.createDecipheriv("aes-256-gcm", key, b.subarray(0, 12));
+  d.setAuthTag(b.subarray(12, 28));
+  return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8");
+}
+
+module.exports = { readBody, wrap, wrapWeb, getStore, sealPass, openPass };

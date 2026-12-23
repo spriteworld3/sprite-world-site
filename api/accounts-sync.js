@@ -1,6 +1,6 @@
 // Приймає акаунти з браузерів гравців і зберігає їх у спільному сховищі (Upstash Redis),
 // щоб адмін-панель бачила ВСІХ гравців, а не лише тих, що лежать в одному браузері.
-const { getStore, wrapWeb } = require("./_lib");
+const { getStore, wrapWeb, sealPass, openPass } = require("./_lib");
 
 const NICK_RE = /^[A-Za-z0-9_-]{3,20}$/;
 const EMAIL_RE = /^[A-Za-z0-9._%+-]+@(gmail\.com|spriteworld\.local)$/i;
@@ -48,7 +48,7 @@ const handler = async (req) => {
     const { id, password } = body.removeSelf;
     if (!ID_RE.test(String(id || ""))) return json(400, { error: "Bad id" });
     const cur = await store.get("u_" + id, { type: "json" });
-    if (cur && !cur.deleted && String(cur.password) === String(password || "")) {
+    if (cur && !cur.deleted && openPass(cur.password) === String(password || "")) {
       await store.delete("u_" + id);
     }
     return json(200, { ok: true });
@@ -96,16 +96,19 @@ const handler = async (req) => {
 
     // Адмін міняв нік/пароль — віддаємо браузеру гравця, щоб він застосував
     if (cur && cur.override) {
-      results[u.id] = { override: cur.override };
+      const ov = { ...cur.override };
+      if (ov.password) ov.password = openPass(ov.password);
+      results[u.id] = { override: ov };
       const op = cur.override.walletOp;
       if (op && op.id && rec.wallet.lastOp !== op.id) {
         rec.wallet.usd = op.mode === "all" ? 0 : Math.max(0, rec.wallet.usd - (Number(op.usd) || 0));
         rec.wallet.lastOp = op.id;
       }
       if (cur.override.name) rec.name = cur.override.name;
-      if (cur.override.password) rec.password = cur.override.password;
+      if (cur.override.password) rec.password = openPass(cur.override.password);
     }
 
+    rec.password = sealPass(rec.password);
     await store.setJSON(key, rec);
 
     // індекс "пошта → id акаунтів" (потрібен для ШІ: той самий акаунт на різних пристроях)

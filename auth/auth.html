@@ -162,7 +162,7 @@
           />
         </div>
 
-        <p style="margin:0;text-align:right;font-size:13px"><a href="reset.html" style="color:#60a5fa">Forgot password?</a></p>
+        <p id="forgotRow" style="margin:0;text-align:right;font-size:13px"><a href="reset.html" style="color:#60a5fa">Forgot password?</a></p>
 
         <div id="repeatPassGroup" class="field-group hidden">
           <label for="authPasswordRepeat">Repeat Password</label>
@@ -348,7 +348,7 @@
         }
       }
 
-      function completeGoogleSignIn(email, rawNick, verifiedAdmin) {
+      async function completeGoogleSignIn(email, rawNick, verifiedAdmin) {
         const cleanEmail = String(email || '').trim().toLowerCase();
         const cleanNick = String(rawNick || '').trim();
 
@@ -408,7 +408,7 @@
         }
 
         let finalNick = cleanNick;
-        if (window.SW_DB.isNickTaken(finalNick)) {
+        if (window.SW_DB.isNickTaken(finalNick) || await window.SW_DB.isNickTakenServer(finalNick, cleanEmail)) {
           const suffix = String(Math.floor(100 + Math.random() * 900));
           finalNick = (finalNick.slice(0, 20 - suffix.length) + suffix);
         }
@@ -569,10 +569,15 @@
           return;
         }
 
+        setBusy(true);
+        window.SW_DB.isNickTakenServer(nick, email).then(function (taken) {
+          setBusy(false);
+          if (taken) { setMessage('This nickname is already taken.', 'error'); return; }
         pendingEmail = email;
         pendingName = nick;
         sendCode().then(function (ok) {
           if (ok) setRegStep(2);
+        });
         });
       }
 
@@ -718,6 +723,7 @@
       function switchMode(nextMode) {
         mode = nextMode;
         setMessage('', '');
+        document.getElementById('forgotRow').classList.toggle('hidden', mode !== 'login');
         if (mode === 'login') {
           tabLogin.classList.add('active');
           tabRegister.classList.remove('active');

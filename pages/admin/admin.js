@@ -30,10 +30,7 @@
   let openId = null;        // id игрока, чей профиль открыт
   let flash = null;         // сообщение внутри окна профиля
   let showEmail = false;    // показана ли почта
-  let showPass = false;     // показан ли текущий пароль
-  let showOldPass = false;  // показан ли старый пароль (после смены)
   let balMode = '';         // выбранный режим удаления баланса: '' | all | amount
-  let oldPass = null;       // старый пароль, который был до последней смены
   const MASK = '••••••••';
 
   function el(tag, cls, text) {
@@ -240,9 +237,6 @@
     openId = id;
     flash = null;
     showEmail = false;
-    showPass = false;
-    showOldPass = false;
-    oldPass = null;
     balMode = '';
     renderModal();
   }
@@ -314,16 +308,11 @@
     stats.appendChild(balBlock);
     modalBodyEl.appendChild(stats);
 
-    // Почта и пароль — закрыты, открываются по значку
+    // Пошта закрита, відкривається по значку
     modalBodyEl.appendChild(secretRow('Email', u.email, showEmail, function () {
       showEmail = !showEmail;
       renderModal();
     }));
-    modalBodyEl.appendChild(secretRow('Password', u.password, showPass, function () {
-      showPass = !showPass;
-      renderModal();
-    }));
-
     // Смена ника
     const nickBlock = el('div', 'adm-block');
     nickBlock.appendChild(el('div', 'adm-secret-label', 'Change nickname'));
@@ -349,19 +338,9 @@
     nickBlock.appendChild(nickLine);
     modalBodyEl.appendChild(nickBlock);
 
-    // Смена пароля: сверху виден старый (тоже под глазком)
+    // Новий пароль (поточний ніде не показується)
     const passBlock = el('div', 'adm-block');
-    passBlock.appendChild(el('div', 'adm-secret-label', 'Change password'));
-    const oldValue = oldPass !== null ? oldPass : u.password;
-    passBlock.appendChild(secretRow(
-      oldPass !== null ? 'Old password (before last change)' : 'Old password (current)',
-      oldValue,
-      showOldPass,
-      function () {
-        showOldPass = !showOldPass;
-        renderModal();
-      }
-    ));
+    passBlock.appendChild(el('div', 'adm-secret-label', 'Set new password'));
     const passLine = el('div', 'adm-line');
     const passInput = el('input', 'sw-nick-input');
     passInput.type = 'text';
@@ -371,13 +350,7 @@
     const passBtn = el('button', 'sw-small-btn yellow', 'Set password');
     passBtn.type = 'button';
     passBtn.addEventListener('click', function () {
-      const before = u.password;
       const r = DB.adminSetPassword(u.id, passInput.value);
-      if (r.ok) {
-        oldPass = before;   // запоминаем старый, чтобы его можно было посмотреть
-        showOldPass = false;
-        showPass = false;
-      }
       flash = { text: r.ok ? 'Password updated.' : r.error, ok: r.ok };
       renderModal();
     });
