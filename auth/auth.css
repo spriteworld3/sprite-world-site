@@ -212,3 +212,5 @@ body {
 .msg-success {
   color: #4ade80;
 }
+
+.hidden { display: none !important; }
