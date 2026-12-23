@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sprite World AI</title>
+  <script>
+    try {
+      document.documentElement.setAttribute('data-theme', localStorage.getItem('Sprite_World_AI_theme') === 'dark' ? 'dark' : 'light');
+    } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
+  </script>
+  <link rel="stylesheet" href="ai.css" />
+  <link rel="icon" href="../../logo.jpg" />
+</head>
+<body>
+  <div id="authGate" hidden>
+    <div class="gate-card">
+      <h1>Please log in or sign up</h1>
+      <p>Sprite World AI is available only for registered players. Redirecting you to the sign-in page…</p>
+      <a class="gate-btn" href="../../auth/auth.html">Log In / Sign Up</a>
+    </div>
+  </div>
+  <div id="overlay"></div>
+
+  <div class="sw-frame-bar">
+    <a class="sw-fb-brand" href="../../index.html"><img src="../../logo.jpg" alt="" /><span>Sprite World</span></a>
+    <div class="sw-fb-pages">
+      <button type="button" id="pagesBtn" aria-label="Сторінки сайту" aria-expanded="false"><i></i><i></i><i></i></button>
+      <nav id="pagesMenu" hidden>
+        <div class="sw-fb-title">Pages</div>
+        <a href="../../index.html">Home</a>
+        <a href="ai.html" class="active">Sprite World AI</a>
+        <a href="../upgrader/upgrader.html">Upgrader</a>
+        <a href="../donate.html">Donate</a>
+        <a href="../wiki.html">Wiki</a>
+        <a href="../rules.html">Rules</a>
+        <a href="../profile/profile.html">Profile</a>
+        <a href="../inventory/inventory.html">Inventory</a>
+      </nav>
+    </div>
+  </div>
+  <div id="swInner">
+  <aside id="sidebar">
+    <div class="side-top">
+      <button type="button" class="new-chat-btn" id="newChatBtn">+ Новий чат</button>
+      <button type="button" class="close-side-btn" id="closeSideBtn">✕</button>
+    </div>
+
+    <div class="side-tabs">
+      <button type="button" class="side-tab active" id="tabChatsBtn">Чати</button>
+      <button type="button" class="side-tab" id="tabCodeBtn">Код</button>
+      <button type="button" class="side-tab" id="tabModesBtn">Режими</button>
+    </div>
+
+    <div id="sideChats" class="side-section active">
+      <div id="chatList"></div>
+    </div>
+
+    <div id="sideCode" class="side-section">
+      <div class="code-tab-box">
+        <div>Просто попроси <b>написати код</b> або <b>зробити проєкт, сайт чи гру</b> — ШІ сам зрозуміє, що віддати: окремий файл чи .ZIP-архів. Кнопки нижче потрібні лише щоб змусити його зробити саме так.</div>
+        <button type="button" class="code-action-btn" id="addCodeTriggerBtn">+ Додати «створи код»</button>
+        <button type="button" class="code-action-btn" id="addZipTriggerBtn">+ Додати «створи zip»</button>
+        <button type="button" class="code-action-btn" id="openCodeRulesBtn">⚙ Правила коду в AI</button>
+      </div>
+    </div>
+
+    <div id="sideModes" class="side-section">
+      <div class="code-tab-box">
+        <div>Режими в один клік — щоб не писати довгі підказки щоразу. Натисни ще раз, щоб вимкнути.</div>
+        <button type="button" class="mode-btn" data-mode="ideas">
+          <b>💡 Ідеї / плагіни / конфіги</b>
+          <span>Дописуєш, для чого саме. Якщо вже робиш плагін — ШІ пропонує ідеї саме для нього.</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="quickcode">
+          <b>⚡ Швидкий код / веб</b>
+          <span>Одразу готовий код чи сторінка, без зайвих пояснень.</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="side-bottom">
+      <div id="syncStatus" class="sync-status">☁ …</div>
+      <button type="button" class="ai-settings-btn" id="openAiSettingsBtn">⚙ Налаштування AI</button>
+    </div>
+  </aside>
+
+  <div id="main">
+    <header>
+      <button type="button" id="menuBtn" title="Меню">☰</button>
+      <a id="homeLink" class="hdr-btn" href="../../index.html" title="На головну сайту">⌂</a>
+      <span class="brand">Sprite World AI</span>
+      <div class="header-controls">
+        <select id="model" title="Модель ШІ"><option value="openrouter/free">Auto</option></select>
+        <select id="langSelect" title="Мова">
+          <option value="uk">UA</option>
+          <option value="ru">RU</option>
+          <option value="en">EN</option>
+        </select>
+        <button type="button" id="exportChatBtn" class="hdr-btn" title="Завантажити діалог (.txt / .md)">⬇</button>
+        <button type="button" id="themeBtn" title="Тема">🌙</button>
+      </div>
+    </header>
+
+    <div id="chat"></div>
+
+    <footer>
+      <div id="attachBar"></div>
+      <div class="opts-row">
+        <div class="pop-wrap">
+          <button type="button" id="styleBtn" class="chip-btn">Стиль: Дружній ▾</button>
+          <div id="styleMenu" class="pop-menu">
+            <button type="button" data-style="friendly"><b>Дружній співрозмовник</b><span>Тепло й невимушено</span></button>
+            <button type="button" data-style="strict"><b>Суворий технічний помічник</b><span>Чітко, по справі, без балаканини</span></button>
+            <button type="button" data-style="brief"><b>Коротко без зайвої води</b><span>Тільки суть</span></button>
+          </div>
+        </div>
+        <span id="modeChip" class="mode-chip" hidden><span id="modeChipText"></span><button type="button" id="modeChipX" title="Вимкнути режим">✕</button></span>
+      </div>
+      <div class="footer-row">
+        <div class="attach-wrap">
+          <button type="button" id="plusBtn" title="Додати">+</button>
+          <div id="attachMenu">
+            <button type="button" id="attachCameraBtn">📷 Камера</button>
+            <button type="button" id="attachPhotoBtn">🖼 Фото та зображення</button>
+            <button type="button" id="attachFileBtn">📄 Файли</button>
+          </div>
+        </div>
+        <textarea id="prompt" placeholder="Напиши повідомлення..." autocomplete="off"></textarea>
+        <button type="button" id="micBtn" title="Голосовий ввід" aria-label="Голосовий ввід"></button>
+        <button type="button" id="sendBtn" title="Надіслати">➤</button>
+      </div>
+    </footer>
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
+    <input type="file" id="photoInput" accept="image/*" multiple hidden />
+    <input type="file" id="fileInput" multiple hidden accept=".zip,application/zip,text/*,.md,.json,.csv,.tsv,.log,.xml,.yml,.yaml,.js,.ts,.tsx,.jsx,.py,.java,.c,.h,.cpp,.cs,.go,.rs,.php,.rb,.sh,.html,.css,.scss,.sql,.vue" />
+  </div>
+  </div>
+
+  <div id="aiModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>Налаштування AI</span>
+        <button type="button" class="modal-close" id="closeModalBtn">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <button type="button" class="modal-tab active" id="modalTabChatBtn">Спілкування</button>
+        <button type="button" class="modal-tab" id="modalTabCodeBtn">Код</button>
+      </div>
+      <div class="modal-body">
+        <div id="paneChat" class="modal-pane active">
+          <label class="modal-label" for="chatPromptInput">Спілкування за замовчуванням (підлаштовується під обрану мову):</label>
+          <textarea id="chatPromptInput" class="modal-textarea"></textarea>
+        </div>
+        <div id="paneCode" class="modal-pane">
+          <label class="modal-label" for="codePromptInput">Доповнення для режиму коду (за замовчуванням порожньо):</label>
+          <textarea id="codePromptInput" class="modal-textarea" placeholder=""></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="save-btn" id="saveSettingsBtn">Зберегти</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dlModal"><div id="dlCard" class="dl-card"></div></div>
+
+  <script src="../../db/sw-db.js"></script>
+  <script src="ai.js"></script>
+</body>
+</html>
